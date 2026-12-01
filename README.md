@@ -62,6 +62,7 @@ algorithm.allocate({"request_id": "R1", "time_s": 2.0, "src": 5, "dst": 6})
 | `docs/high-level-design.md` | Components, data flow, sensors |
 | `docs/low-level-design.md` | Classes and their public methods |
 | `docs/allocation-method.md` | The allocation method |
+| `docs/testing-strategy.md` | How we test, and the experiments we ran |
 | `config/example.config.json` | Example building and elevators |
 | `simulator/generator.py` | Creates `requests.csv` |
 | `simulator/settings.py` | Our additions that are not in the contract (example values) |
