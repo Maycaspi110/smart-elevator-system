@@ -104,9 +104,16 @@ class Allocator:
 
 
 class NearestElevator(Allocator):
-    """Baseline: the elevator whose current floor is closest to src."""
+    """Baseline: the elevator whose current floor is closest to src.
+
+    Elevators that are expected to be full (as many assigned passengers as seats)
+    are skipped, as the problem definition requires. If all are, we consider all.
+    """
 
     def _choose(self, request, candidates):
+        with_room = [m for m in candidates
+                     if len(m.waiting) + len(m.onboard) < m.max_persons]
+        candidates = with_room or candidates
         best = candidates[0]
         for m in candidates:   # candidates are sorted by id, so a tie keeps the smaller id
             if abs(m.floor - request["src"]) < abs(best.floor - request["src"]):

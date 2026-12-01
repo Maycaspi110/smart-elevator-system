@@ -96,6 +96,20 @@ class TestNearest(unittest.TestCase):
         self.assertEqual(a.allocate(request("R1", 10, 3))["elevator_id"], "E1")
 
 
+    def test_skips_an_elevator_expected_to_be_full(self):
+        a = NearestElevator(config(elevator("E1", {"min": 0, "max": 20}, 10, max_persons=2),
+                                   elevator("E2", {"min": 0, "max": 20}, 0)))
+        self.assertEqual(a.allocate(request("R1", 10, 15))["elevator_id"], "E1")
+        self.assertEqual(a.allocate(request("R2", 10, 15))["elevator_id"], "E1")
+        # E1 now has 2 assigned passengers and 2 seats
+        self.assertEqual(a.allocate(request("R3", 10, 15))["elevator_id"], "E2")
+
+    def test_all_expected_full_still_answers(self):
+        a = NearestElevator(config(elevator("E1", {"min": 0, "max": 20}, 10, max_persons=1)))
+        a.allocate(request("R1", 10, 15))
+        self.assertEqual(a.allocate(request("R2", 10, 15))["elevator_id"], "E1")
+
+
 class TestLowestAddedTime(unittest.TestCase):
     def test_example_from_the_method_document(self):
         """E1 is nearer, but stopping for the new passenger delays the 3 inside."""

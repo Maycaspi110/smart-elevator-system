@@ -4,7 +4,8 @@
 Minimize the average time from calling an elevator to arriving at the destination.
 
 ## Baseline: Nearest Elevator
-Among the elevators that stop at both floors, choose the one closest to the source floor.
+Among the elevators that stop at both floors and are not expected to be full (fewer assigned passengers than seats), choose the one closest to the source floor.
+If all of them are expected to be full, consider all of them.
 It is simple, but the closest elevator is not always the fastest. We use it for comparison.
 
 ## Our Method: Lowest Added Time
