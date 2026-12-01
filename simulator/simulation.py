@@ -275,6 +275,9 @@ def main():
     parser.add_argument("--requests", default=str(REQUESTS_PATH))
     parser.add_argument("--output", default=str(OUTPUT_PATH),
                         help="where to write output.csv (our method)")
+    parser.add_argument("--esp", metavar="HOST:PORT",
+                        help="also run our method on the ESP32 (or a pretend one) and check "
+                             "that it makes the same decisions")
     args = parser.parse_args()
 
     with open(args.config, encoding="utf-8") as file:
@@ -298,6 +301,15 @@ def main():
                     save_output(sim.rows, args.output)
     save_gui_data(config, runs, GUI_DATA_PATH, tracks)
     print("Wrote", args.output, "and", GUI_DATA_PATH)
+    if args.esp:
+        from esp_link import RemoteAllocator
+        host, port = args.esp.rsplit(":", 1)
+        remote = RemoteAllocator(config, host, int(port))
+        sim = Simulation(config, requests, remote)
+        sim.run()
+        remote.close()
+        print("On the ESP32: %d requests answered. Same result as on the PC: %s" %
+              (remote.requests_sent, sim.rows == runs["lowest"]))
 
 
 if __name__ == "__main__":

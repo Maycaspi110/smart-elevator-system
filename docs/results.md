@@ -1,12 +1,12 @@
 # Results
 
-Short summary of the assignment (item 12). The ESP32 part is not done yet, so this covers the allocation method and the simulator.
+Short summary of the assignment (item 12). The ESP32 part is written and tested against a pretend board on the PC (see `esp32/README.md`); it has not been run on real hardware.
 
 ## What we built
 - A request generator, a simulator (elevators with motion, doors, boarding and weight), and two allocation methods with the same interface.
 - **Baseline:** the nearest elevator that is not expected to be full.
 - **Our method:** the elevator with the lowest cost, where cost = the time of the new passenger + the delay the new stops add to the passengers already assigned to that elevator.
-- A 3D GUI that plays both methods side by side on the same passengers, and a script that computes the metrics from `output.csv` alone.
+- A 3D GUI that plays both methods side by side on the same passengers, a script that computes the metrics from `output.csv` alone, and the ESP32 side: a small server that runs our method and answers the simulator over WiFi.
 
 ## Setup
 The example building: floors -2 to 20, two elevators (E1 stops everywhere, E2 skips floors 1 to 9 and the basement). One simulated hour: a morning peak (mostly up from the lobby), a regular period, and an evening peak (mostly down to the lobby). About 240 to 300 requests per run, some of them groups of 2 to 4 people. Idle parking is on: E1 waits at the lobby in the morning and in the upper half in the evening. Details: `simulator/settings.py`.
@@ -16,16 +16,17 @@ Average of 4 seeds (each seed gives different requests and passengers). Times in
 
 | Method | Avg wait | Avg total time | Repeated calls (per run) |
 |---|---|---|---|
-| Nearest elevator (baseline) | 63.5 | 104.6 | 3.8 |
-| **Lowest added time (ours)** | **42.4** | **73.9** | **0** |
+| Nearest elevator (baseline) | 59.8 | 100.2 | 1.5 |
+| **Lowest added time (ours)** | **41.0** | **71.7** | **0** |
 
-Our method is about **30% faster** in total time and about 33% faster in waiting. It was better on every seed (total time 68 to 77 s, against 101 to 109 s for the baseline). To reproduce: `python simulator/compare_seeds.py`.
+Our method is about **28% faster** in total time and about 31% faster in waiting. It was better on every seed (total time 69 to 75 s, against 98 to 103 s for the baseline). To reproduce: `python simulator/compare_seeds.py`.
 
 ## What we learned
 1. **Choosing by distance is not enough.** The nearest elevator may be on its way to a high floor with passengers, and stopping for a short hop delays all of them. Our cost includes that delay, so a short hop goes to a free elevator, and a passenger going the same way as a busy elevator is grouped with it.
 2. **Capacity matters.** Without a check for expected full elevators, many passengers were refused and had to call again. Even the baseline needed this check to be reasonable.
 3. **The building must match the traffic.** With the first example traffic (10 arrivals a minute at the peaks) two elevators could not keep up, and every method was very slow. We lowered the traffic in `settings.py`. Under heavier traffic (7 a minute) our method stayed stable (4 repeated calls against 314 for the baseline, before the baseline fix).
 4. **Idle parking did not help.** We tried the lobby in the morning and the upper half in the evening. The difference was under one second, probably because the elevators are almost never idle during the peaks. We kept it as a realistic behavior.
+5. **Testing the ESP32 path found two real bugs** in how the algorithm follows the elevators (see the end of the experiments section in [testing-strategy.md](testing-strategy.md)). Both are fixed, and the numbers above were measured after the fixes.
 
 All the experiments, with numbers, are in [testing-strategy.md](testing-strategy.md).
 
@@ -34,8 +35,8 @@ All the experiments, with numbers, are in [testing-strategy.md](testing-strategy
 - The algorithm decides once per request and never changes its mind. A later request can make an earlier choice look worse.
 - The time estimate treats a moving elevator as if it started from rest at its last reported floor, and uses the average boarding time.
 - Passenger weights are random values we invented (`settings.py`), not measurements.
-- The algorithm was written to run on MicroPython, but we have not run it on an ESP32 yet.
+- The algorithm and the board code are written for MicroPython, and the whole message flow was tested against a pretend ESP32 on the PC, but we have not run it on real hardware or on MicroPython itself.
 
 ## Still to do
-- The ESP32: run the allocation on the board and connect it to the simulator (WiFi or BLE).
+- Run it on a real ESP32, or in the free online simulator (steps in `esp32/README.md`).
 - Try other buildings (three or more elevators) and other traffic patterns.

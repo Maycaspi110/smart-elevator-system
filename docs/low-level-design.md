@@ -76,5 +76,8 @@ It reports two views: by request id (the contract's definition, `total = DROPOFF
 ## gui/index.html
 A static page, no server. It reads `gui/data.js` (the config and the `output.csv` rows of each algorithm) and redraws the building at any time. It rebuilds the elevator movement from the stops in the rows, using the same motion formulas as `motion.py`.
 
+## esp32/ and esp_link.py
+See `esp32/README.md`. `Node.handle(message) -> dict` is the brain (config, request, error), `serve(handler, host, port)` is a one-JSON-line-per-message TCP server (the same code runs on the board and on the PC), and `RemoteAllocator(config, host, port)` is the PC side: it has `update_state` and `allocate`, like the local algorithms, so `Simulation` uses it without any change.
+
 ## Still to build
-The ESP32 communication.
+Running on real hardware.

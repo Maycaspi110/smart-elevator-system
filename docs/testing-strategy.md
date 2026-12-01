@@ -15,7 +15,7 @@
 | Contract checks | The rules the JSON schema cannot check (section 13 of the contract) are checked in code, and each one has a test | `check_config`, `check_requests` in `simulation.py` |
 | Experiments | The same requests run through different methods and settings, to compare numbers (not pass or fail) | section "Experiments" below |
 
-Run all tests: `python -m unittest discover tests` (currently 76, all passing).
+Run all tests: `python -m unittest discover tests` (currently 99, all passing).
 
 ## Test inventory
 
@@ -23,8 +23,10 @@ Run all tests: `python -m unittest discover tests` (currently 76, all passing).
 |---|---|---|
 | `test_motion.py` | 4 | No movement, a long trip (reaches max speed), a short trip (never reaches it), down equals up |
 | `test_route_planner.py` | 7 | LOOK order: by floor and not by button order, pickup on the way, other direction on the way back, turning at the last request, farthest caller first, a caller behind, no requests |
-| `test_elevator.py` | 12 | The contract's example (pickup 5.10, dropoff 22.22), door dwell time, a call on the way, a call in the other direction, "too late to brake", too many persons, overweight passenger, idle parking (drive with closed doors, a call on the way, a call behind it, fractional position) |
+| `test_elevator.py` | 13 | The contract's example (pickup 5.10, dropoff 22.22), door dwell time, a call on the way, a call in the other direction, "too late to brake", too many persons, overweight passenger, idle parking (drive with closed doors, a call on the way, a call behind it, fractional position), and that the reported queue is never empty while a passenger is on the way |
 | `test_allocation.py` | 25 | Both algorithms: contract format of the response, only elevators that stop at both floors, no suitable elevator, `src == dst`, equal cost picks the smallest id, unknown elevator. Baseline: nearest, skips an elevator expected to be full. Ours: the example from `allocation-method.md`, no delay when nobody is affected, an elevator moving away, a full elevator, all full, short hop vs. grouping. Model: waiting to inside, dropoff, refused passenger, direction from the queue, older reports ignored |
+| `test_metrics.py` | 13 | The metrics computed from `output.csv`: the contract example, a repeated call counted as one passenger, ids without our suffix convention, a passenger who never arrived, passengers per elevator, an empty file, the file checker (DROPOFF before PICKUP, missing ASSIGN, wrong floor...), and agreement with the simulator's own numbers, also through the csv file |
+| `test_esp.py` | 9 | The ESP32 brain (config, request, contract response, errors returned and not raised), and over a real network connection to a pretend ESP32: request and response, errors, unchanged states not sent again, garbage input, and **a full simulation that gives exactly the same rows as on the PC** |
 | `test_simulation.py` | 28 | The contract example end to end, three rows per request, sorted rows, same seed gives the same rows, a full elevator makes a new call with a new id, time measured from the first call, pickup before dropoff, two elevators with different floors, output and GUI file formats, invalid requests, every config rule, idle parking by time of day |
 
 ## Edge cases we test on purpose
@@ -38,6 +40,8 @@ Run all tests: `python -m unittest discover tests` (currently 76, all passing).
 
 ## Experiments
 These are not pass or fail tests. We ran them to decide things and to check that our method is better. Numbers are in seconds, averaged over passengers.
+
+Experiments 1 to 3 were run on an earlier version of the simulator, before the two fixes listed at the end of this section. The conclusions held, but the exact numbers moved a little (experiments 4 and 5 were rerun after the fixes).
 
 ### 1. Is the baseline "nearest" enough?
 Original example traffic (10 arrivals per minute at the peaks, 601 passengers):
@@ -73,22 +77,22 @@ We tried it: after 5 seconds with nothing to do, E1 goes to the lobby in the mor
 
 | Method | Parking | Avg wait | Avg total |
 |---|---|---|---|
-| Nearest | off | 64.0 | 105.5 |
-| Nearest | on | 63.5 | 104.6 |
-| Ours | off | 42.1 | 73.2 |
-| Ours | on | 42.4 | 73.9 |
+| Nearest | off | 60.2 | 101.2 |
+| Nearest | on | 59.8 | 100.2 |
+| Ours | off | 40.6 | 71.4 |
+| Ours | on | 41.0 | 71.7 |
 
-**Result: it did not help** (under one second either way, and slightly worse for our method). Probably because during the peaks the elevators are almost never idle. We kept it as a realistic behavior, switchable in `settings.py`, and report that it made no difference.
+**Result: it did not help** (under one second either way, and very slightly worse for our method). Probably because during the peaks the elevators are almost never idle. We kept it as a realistic behavior, switchable in `settings.py`, and report that it made no difference.
 
 ### 5. Is our method better on more than one run?
 Total time, 4 different seeds:
 
 | Seed | 1 | 2 | 3 | 4 | Average |
 |---|---|---|---|---|---|
-| Nearest | 106.1 | 106.5 | 108.6 | 101.0 | 105.5 |
-| Ours | 72.7 | 75.5 | 76.2 | 68.2 | 73.2 |
+| Nearest | 100.8 | 102.5 | 97.7 | 99.8 | 100.2 |
+| Ours | 69.3 | 74.7 | 71.4 | 71.4 | 71.7 |
 
-Better on every seed, by about 30%.
+Better on every seed, by about 28% (parking on; with parking off the numbers are almost the same).
 
 ### 6. Does it avoid delaying passengers for a short hop?
 E1 is at floor 3 going up with two passengers to floor 20. E2 is idle at floor 10. A new passenger wants 5 to 6.
@@ -100,7 +104,12 @@ E1 is at floor 3 going up with two passengers to floor 20. E2 is idle at floor 1
 
 If E2 is far away (floor 55), a passenger going 5 to 20 is given to E1, because it shares E1's last stop and adds only one stop. Both cases are tests in `test_allocation.py`.
 
+### 7. Does the ESP32 give the same answers as the PC?
+We ran the whole simulation twice, once with the algorithm on the PC and once asking a pretend ESP32 over a real network connection (the same server code the board runs). The output rows are **identical**: 232 requests answered, same result. This is also a test (`test_esp.py`).
+
 ### Problems that testing found
+- **A passenger disappeared from the algorithm's memory.** While a passenger walks into the elevator they are on neither the waiting list nor the inside list, so the elevator reported an empty queue for a moment, and the algorithm forgot them. We found it because the ESP32 run (which skips repeated reports) disagreed with the PC run, and the ESP32 was the one that was right. **Fix:** the report now includes the person walking in, and the person count too.
+- **The direction depended on history.** The same report (floor 7, queue [7, 13]) gave a different direction depending on earlier reports. **Fix:** the direction is decided from the current report only, so a lost report or a restarted board gives the same answer.
 - **Endless repeated calls:** a refused passenger called again at once, to the same full elevator with its doors still open, and was refused again and again. **Fix:** the new call is sent only after the doors close.
 - **Cropped GUI panel:** the left panel was measured before the right one was added. **Fix:** measure after the page is built and when the window changes size.
 - **Boarding time:** the contract example (5.10 and 22.22) only matches when the boarding time has no randomness, so that test uses `std = 0`.

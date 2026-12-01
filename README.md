@@ -74,6 +74,8 @@ algorithm.allocate({"request_id": "R1", "time_s": 2.0, "src": 5, "dst": 6})
 | `simulator/simulation.py` | Runs the clock, sends requests, writes `output.csv` and `gui/data.js` |
 | `simulator/metrics.py` | Computes the metrics from an `output.csv` file alone |
 | `simulator/compare_seeds.py` | Compares the algorithms on several seeds |
+| `simulator/esp_link.py` | PC side of the ESP32 link: asks the board for each decision |
+| `esp32/` | What runs on the ESP32 (server, brain, demo) and how to use it: see `esp32/README.md` |
 | `gui/index.html` | 3D replay of both algorithms side by side in the browser |
 | `tests/` | Unit tests |
 
@@ -86,6 +88,8 @@ python simulator/generator.py     # creates requests.csv
 python simulator/simulation.py    # runs both algorithms on the same requests, writes output.csv
 python simulator/metrics.py       # metrics from output.csv alone
 python simulator/compare_seeds.py # several seeds, parking on and off (about 3 minutes)
+python esp32/server.py            # a pretend ESP32 (in another terminal)...
+python simulator/simulation.py --esp 127.0.0.1:8266   # ...and the simulation asking it
 python -m unittest discover tests
 ```
 
@@ -106,7 +110,7 @@ If you prefer to open the file yourself: it must open in a *browser* (Chrome, Ed
 | Allocation algorithms (baseline and ours) | Done |
 | Simulation and `output.csv` | Done |
 | GUI (`gui/index.html`) | Done |
-| ESP32 | Planned |
+| ESP32 (`esp32/`) | Written and tested against a pretend board; not run on real hardware yet |
 | Results | Planned |
 
 ## Our additions to the contract (`simulator/settings.py`)
@@ -130,12 +134,12 @@ Average over 4 seeds (about 260 requests each), the example building with 2 elev
 
 | Algorithm | Idle parking | Avg wait (s) | Avg total time (s) | Repeated calls |
 |---|---|---|---|---|
-| Nearest (baseline) | off | 64.0 | 105.5 | 3.5 |
-| Lowest added time (ours) | off | 42.1 | 73.2 | 0 |
-| Nearest (baseline) | on | 63.5 | 104.6 | 3.8 |
-| Lowest added time (ours) | on | 42.4 | 73.9 | 0 |
+| Nearest (baseline) | off | 60.2 | 101.2 | 1.2 |
+| Lowest added time (ours) | off | 40.6 | 71.4 | 0 |
+| Nearest (baseline) | on | 59.8 | 100.2 | 1.5 |
+| Lowest added time (ours) | on | 41.0 | 71.7 | 0 |
 
-Our method is about 30% faster in total time, on every seed we ran. Idle parking made almost no difference here (under 1 second either way), probably because the elevators are rarely idle during the peaks. These are early numbers: one building and one traffic pattern.
+Our method is about 28% faster in total time, on every seed we ran. Idle parking made almost no difference here (under 1 second either way), probably because the elevators are rarely idle during the peaks. These are early numbers: one building and one traffic pattern.
 
 ## Design decisions
 - Python, written to also run on the ESP32 with MicroPython.

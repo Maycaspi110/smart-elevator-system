@@ -1,0 +1,59 @@
+# The ESP32 part
+
+The allocation algorithm runs on an ESP32 (a small board with WiFi, programmed in MicroPython). The simulator on the PC sends it each request (from floor, to floor, plus what the elevators are doing), and the board answers with the elevator to use.
+
+```
+PC: simulation.py  --WiFi, one JSON line per message-->  ESP32: server.py -> node.py -> allocation.py
+                   <---------- the chosen elevator -----
+```
+
+## The files
+
+| File | Where it runs | What it does |
+|---|---|---|
+| `node.py` | board and PC | Receives a message (dict), runs the algorithm, returns a dict. No network inside, so it is easy to test |
+| `server.py` | board and PC | A small TCP server: one JSON message per line in, one line out |
+| `main.py` | board | Connects to your WiFi and starts the server |
+| `wifi_config.example.py` | board | Copy to `wifi_config.py` and fill in your WiFi name and password. Never commit it |
+| `demo.py` | board or online simulator | A demo with no network: prints the decisions for a few requests |
+| `../simulator/esp_link.py` | PC | `RemoteAllocator`: the simulation uses it instead of the local algorithm |
+
+The board also needs three files from `simulator/`: `allocation.py`, `motion.py`, `route_planner.py`. They are the same files the PC uses, so the board makes the same decisions.
+
+## Messages (our own addition; the contract has no message format for a device)
+```
+PC -> board  {"type": "config", "algorithm": "lowest", "door_dwell_s": 3.0, "config": <SimulationConfig>}
+board -> PC  {"type": "ok"}
+PC -> board  {"type": "request", "states": [<ElevatorState>, ...], "request": <Request>}
+board -> PC  {"type": "response", "request_id": "R1", "elevator_id": "E1"}
+board -> PC  {"type": "error", "message": "..."}
+```
+The `states` are only the reports that changed since the last request, so a request costs one round trip. The reply is a contract `Response` (plus `type`).
+
+## 1. Try it right now, with no board (a pretend ESP32 on the PC)
+Terminal 1:
+```
+python esp32/server.py
+```
+Terminal 2:
+```
+python simulator/simulation.py --esp 127.0.0.1:8266
+```
+At the end it prints `Same result as on the PC: True`.
+
+## 2. The free online simulator (no board needed)
+Wokwi (https://wokwi.com) simulates an ESP32 in the browser. It runs in the cloud, so your PC cannot connect to it, but it is good for showing the algorithm running on an ESP32 with MicroPython. (The steps are from memory and the site may look a little different.)
+1. New project, choose ESP32 with MicroPython.
+2. Add the files `node.py`, `allocation.py`, `motion.py`, `route_planner.py` (copy the contents), and put the contents of `demo.py` in `main.py`.
+3. Press play. The console prints the decision for each request.
+
+## 3. A real ESP32 (when you have one)
+1. Install MicroPython on the board (https://micropython.org/download/ESP32_GENERIC/), and a tool to copy files, for example Thonny or `mpremote`.
+2. Copy `wifi_config.example.py` to `wifi_config.py` and fill in your WiFi.
+3. Copy to the board: `main.py`, `wifi_config.py`, `node.py`, `server.py`, and from `simulator/`: `allocation.py`, `motion.py`, `route_planner.py`.
+4. Reset the board. It prints its address, for example `192.168.1.50`.
+5. On the PC (on the same WiFi): `python simulator/simulation.py --esp 192.168.1.50:8266`
+
+## What was tested, and what was not
+- **Tested:** the messages, the server and the client over a real network connection to a pretend board, and that a whole simulation gives exactly the same rows as running the algorithm on the PC (`tests/test_esp.py`).
+- **Not tested:** real hardware, and MicroPython itself. The code avoids features MicroPython lacks, but it has not been run there. If something fails on the board, the first suspects are a missing file, or memory.

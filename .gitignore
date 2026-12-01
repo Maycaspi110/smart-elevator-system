@@ -1,1 +1,4 @@
 __pycache__/
+
+# WiFi name and password for the ESP32
+esp32/wifi_config.py

@@ -125,5 +125,22 @@ class TestParking(unittest.TestCase):
         self.assertEqual(e.current_floor, int(e.position()))
 
 
+class TestReports(unittest.TestCase):
+    def test_the_queue_is_never_empty_while_a_passenger_is_on_the_way(self):
+        """While a passenger walks in they are on neither list, but the report must still show them."""
+        e = Elevator(E1, 3)
+        p = Passenger("R1", 0, 0, 7)
+        e.add_request(p)
+        saw_boarding = False
+        while p.dropoff_time_s is None:
+            e.step(0.05)
+            if p.dropoff_time_s is None:
+                self.assertTrue(e.state()["queue"], "empty queue at t=%.2f" % e.time)
+            if e._transfer and e._transfer[0] == "board":
+                saw_boarding = True
+                self.assertEqual(e.persons, 1)          # the person sensor already sees them
+        self.assertTrue(saw_boarding)
+
+
 if __name__ == "__main__":
     unittest.main()

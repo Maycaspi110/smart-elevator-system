@@ -82,10 +82,16 @@ class Allocator:
         if persons is not None and len(model.onboard) > persons:
             model.onboard = model.onboard[:persons]
 
+        # The direction depends only on this report, never on earlier ones, so a lost
+        # report or a restarted device gives the same answer.
         if not queue:
             model.direction = IDLE
         elif queue[0] != model.floor:
             model.direction = trip_direction(model.floor, queue[0])
+        elif len(queue) > 1:
+            model.direction = trip_direction(model.floor, queue[1])   # at a stop: toward the next one
+        else:
+            model.direction = IDLE
 
     def allocate(self, request):
         src, dst = request["src"], request["dst"]

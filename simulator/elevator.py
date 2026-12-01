@@ -51,9 +51,14 @@ class Elevator:
         self._dwelling = False
         self._opened_at = 0.0       # when the doors last finished opening
 
+    def _boarding(self):
+        """The passenger now walking in (already off the waiting list, not yet inside)."""
+        return self._transfer[1] if self._transfer and self._transfer[0] == "board" else None
+
     @property
     def persons(self):
-        return len(self.onboard)
+        # Someone walking in already counts, as a person sensor would see them
+        return len(self.onboard) + (1 if self._boarding() else 0)
 
     def is_idle(self):
         """No passengers and doors closed. Driving to a waiting floor counts as idle."""
@@ -90,10 +95,12 @@ class Elevator:
         floor = self.current_floor
         if self.target is not None:
             floor = self._first_stoppable_floor()
+        inside = [p.dst for p in self.onboard]
+        if self._boarding():
+            inside.append(self._boarding().dst)    # otherwise the queue is empty for a moment
         return RoutePlanner.order_stops(
             floor, self.direction,
-            [(p.src, p.dst) for p in self.waiting],
-            [p.dst for p in self.onboard])
+            [(p.src, p.dst) for p in self.waiting], inside)
 
     def state(self):
         """ElevatorState, as defined in the contract."""
