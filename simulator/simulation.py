@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = ROOT / "config" / "example.config.json"
 REQUESTS_PATH = ROOT / "requests.csv"
 OUTPUT_PATH = ROOT / "output.csv"
+GUI_DATA_PATH = ROOT / "gui" / "data.js"
 
 OUTPUT_COLUMNS = ["request_id", "time_s", "src", "dst", "elevator_id", "event", "floor"]
 ALGORITHMS = {"nearest": NearestElevator, "lowest": LowestAddedTime}
@@ -67,6 +68,17 @@ def save_output(rows, path):
         writer.writeheader()
         for row in rows:
             writer.writerow({**row, "time_s": f"{row['time_s']:.2f}"})
+
+
+def save_gui_data(config, runs, path):
+    """Writes what the GUI page needs: the config and the output rows of each algorithm.
+
+    A .js file, not .json, so the page also works when opened straight from the disk.
+    """
+    data = {"config": config, "runs": runs}
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as file:
+        file.write("window.SIM_DATA = " + json.dumps(data) + ";\n")
 
 
 class Simulation:
@@ -205,15 +217,18 @@ def main():
 
     print("%-9s %10s %9s %12s %12s %12s" %
           ("algorithm", "passengers", "repeated", "avg wait (s)", "avg total (s)", "max total (s)"))
+    runs = {}
     for name in ALGORITHMS:
         sim = run_algorithm(name, config, requests)
+        runs[name] = sim.rows
         s = sim.summary()
         print("%-9s %10d %9d %12.1f %13.1f %13.1f" %
               (name, s["passengers"], s["repeated_calls"],
                s["avg_wait_s"], s["avg_total_s"], s["max_total_s"]))
         if name == "lowest":
             save_output(sim.rows, args.output)
-    print("Wrote", args.output)
+    save_gui_data(config, runs, GUI_DATA_PATH)
+    print("Wrote", args.output, "and", GUI_DATA_PATH)
 
 
 if __name__ == "__main__":

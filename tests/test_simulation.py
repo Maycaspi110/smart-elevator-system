@@ -8,8 +8,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "simulator"))
 
 from allocation import LowestAddedTime, NearestElevator
+import json
+
 from simulation import (OUTPUT_COLUMNS, Simulation, check_config, load_requests,
-                        save_output)
+                        save_gui_data, save_output)
 
 E1 = {"id": "E1", "floors": {"min": -2, "max": 20}, "initial_floor": 0,
       "max_weight_kg": 1000, "max_persons": 13, "door_open_s": 2.0,
@@ -115,6 +117,18 @@ class TestSimulation(unittest.TestCase):
             self.assertEqual(lines[0], ",".join(OUTPUT_COLUMNS))
             self.assertEqual(lines[1], "R1,3.10,0,7,E1,ASSIGN,0")
             self.assertEqual(len(lines), 4)
+
+    def test_gui_data_is_valid_javascript_with_json(self):
+        cfg = config(E1)
+        sim = simulate(cfg, [req("R1", 3.10, 0, 7)])
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "gui" / "data.js"
+            save_gui_data(cfg, {"lowest": sim.rows}, path)
+            text = path.read_text(encoding="utf-8")
+            self.assertTrue(text.startswith("window.SIM_DATA = "))
+            data = json.loads(text[len("window.SIM_DATA = "):].rstrip().rstrip(";"))
+            self.assertEqual(data["config"], cfg)
+            self.assertEqual(len(data["runs"]["lowest"]), 3)
 
     def test_requests_file_is_read(self):
         with tempfile.TemporaryDirectory() as folder:

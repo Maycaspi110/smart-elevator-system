@@ -61,10 +61,13 @@ If every suitable elevator is expected to be full, the cost also includes the ti
 | `run()` | Advances time in steps of `dt`, reports every elevator's state to the algorithm, sends each request when its time arrives, and returns the `output.csv` rows |
 | `summary()` | Number of passengers, repeated calls, average wait, average total time, maximum total time |
 
-Other functions: `check_config`, `check_requests` (the contract's section 13 rules), `load_requests`, `save_output`.
+Other functions: `save_gui_data` (writes `gui/data.js` for the GUI), `check_config`, `check_requests` (the contract's section 13 rules), `load_requests`, `save_output`.
 
 - Passenger weights and boarding speeds are drawn from `seed + 1`, so every algorithm gets the same passengers.
 - A passenger who cannot get in calls again with a new id (`R7.1`, `R7.2`...), once the doors have closed. The old id keeps only its `ASSIGN` row. Times are measured from the first call.
 
+## gui/index.html
+A static page, no server. It reads `gui/data.js` (the config and the `output.csv` rows of each algorithm) and redraws the building at any time. It rebuilds the elevator movement from the stops in the rows, using the same motion formulas as `motion.py`.
+
 ## Still to build
-GUI and the ESP32 communication.
+The ESP32 communication.

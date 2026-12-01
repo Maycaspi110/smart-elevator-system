@@ -69,7 +69,8 @@ algorithm.allocate({"request_id": "R1", "time_s": 2.0, "src": 5, "dst": 6})
 | `simulator/route_planner.py` | Stop order by the LOOK rule |
 | `simulator/passenger.py`, `simulator/elevator.py` | The simulated elevator and passengers |
 | `simulator/allocation.py` | The two allocation algorithms |
-| `simulator/simulation.py` | Runs the clock, sends requests, writes `output.csv` |
+| `simulator/simulation.py` | Runs the clock, sends requests, writes `output.csv` and `gui/data.js` |
+| `gui/index.html` | Replays both algorithms side by side in the browser |
 | `tests/` | Unit tests |
 
 ## Running
@@ -84,6 +85,8 @@ python -m unittest discover tests
 
 The simulation prints a comparison table (passengers, repeated calls, average wait and total time) and writes `output.csv` for our method. It takes about 20 seconds.
 
+**GUI:** open `gui/index.html` in a browser (double click, no server needed). It replays the baseline and our method side by side on the same requests, with play/pause, speed and a time slider. Run the simulation again to refresh its data (`gui/data.js`).
+
 (On Windows, use `py` if `python` is not found.)
 
 ## Status
@@ -95,7 +98,7 @@ The simulation prints a comparison table (passengers, repeated calls, average wa
 | Elevator (motion, doors, load) | Done |
 | Allocation algorithms (baseline and ours) | Done |
 | Simulation and `output.csv` | Done |
-| GUI | Next |
+| GUI (`gui/index.html`) | Done |
 | ESP32 | Planned |
 | Results | Planned |
 
