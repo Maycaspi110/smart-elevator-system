@@ -8,6 +8,10 @@ Passengers use **destination dispatch**: they enter the target floor before boar
 and the system picks the elevator. The goal is to minimize the average time from the call
 until arriving at the destination.
 
+![Example of an elevator simulation: three algorithms side by side](docs/images/example.png)
+
+*Example from the assignment: three allocation methods compared on the same building. We build the same kind of comparison, for our two methods.*
+
 ## How it works
 
 ```mermaid
@@ -65,15 +69,20 @@ algorithm.allocate({"request_id": "R1", "time_s": 2.0, "src": 5, "dst": 6})
 | `simulator/route_planner.py` | Stop order by the LOOK rule |
 | `simulator/passenger.py`, `simulator/elevator.py` | The simulated elevator and passengers |
 | `simulator/allocation.py` | The two allocation algorithms |
+| `simulator/simulation.py` | Runs the clock, sends requests, writes `output.csv` |
 | `tests/` | Unit tests |
 
 ## Running
 
-The tests need Python 3. From the project folder:
+Python 3 is needed. From the project folder:
 
 ```
+python simulator/generator.py     # creates requests.csv
+python simulator/simulation.py    # runs both algorithms on the same requests, writes output.csv
 python -m unittest discover tests
 ```
+
+The simulation prints a comparison table (passengers, repeated calls, average wait and total time) and writes `output.csv` for our method. It takes about 20 seconds.
 
 (On Windows, use `py` if `python` is not found.)
 
@@ -85,7 +94,8 @@ python -m unittest discover tests
 | Request generator | Done |
 | Elevator (motion, doors, load) | Done |
 | Allocation algorithms (baseline and ours) | Done |
-| Simulation, `output.csv`, GUI | Next |
+| Simulation and `output.csv` | Done |
+| GUI | Next |
 | ESP32 | Planned |
 | Results | Planned |
 

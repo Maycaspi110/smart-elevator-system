@@ -54,5 +54,17 @@ How the model is inferred, because `ElevatorState` has no direction and no passe
 Known simplifications of the estimate: an elevator is treated as starting from rest at its reported floor (the report does not say how far into the trip it is), and boarding uses the mean time.
 If every suitable elevator is expected to be full, the cost also includes the time until the elevator finishes its route.
 
+## simulation.py
+`Simulation(config, requests, algorithm, door_dwell_s, dt=0.1)`
+| Method | Purpose |
+|---|---|
+| `run()` | Advances time in steps of `dt`, reports every elevator's state to the algorithm, sends each request when its time arrives, and returns the `output.csv` rows |
+| `summary()` | Number of passengers, repeated calls, average wait, average total time, maximum total time |
+
+Other functions: `check_config`, `check_requests` (the contract's section 13 rules), `load_requests`, `save_output`.
+
+- Passenger weights and boarding speeds are drawn from `seed + 1`, so every algorithm gets the same passengers.
+- A passenger who cannot get in calls again with a new id (`R7.1`, `R7.2`...), once the doors have closed. The old id keeps only its `ASSIGN` row. Times are measured from the first call.
+
 ## Still to build
-`Simulation` (runs the clock, sends requests, collects `output.csv`), GUI, and the ESP32 communication.
+GUI and the ESP32 communication.
