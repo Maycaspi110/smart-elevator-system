@@ -49,6 +49,10 @@ Wokwi (https://wokwi.com) simulates an ESP32 in the browser. It runs in the clou
 3. Press the green play button. The console under the code prints the decision for each request.
 (If you change the algorithm, run `python esp32/make_wokwi_file.py` to rebuild that file.)
 
+This is how it looked when we ran it. The black window at the bottom right is the board's console: MicroPython v1.21.0 on an ESP32, and the decision for each of the three requests (R1 to E2, R2 to E1, R3 to E2), the same as on the PC.
+
+![The algorithm running on an ESP32 with MicroPython in the Wokwi simulator](../docs/images/wokwi-esp32-run.png)
+
 ## 3. A real ESP32 (when you have one)
 1. Install MicroPython on the board (https://micropython.org/download/ESP32_GENERIC/), and a tool to copy files, for example Thonny or `mpremote`.
 2. Copy `wifi_config.example.py` to `wifi_config.py` and fill in your WiFi.

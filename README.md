@@ -129,6 +129,11 @@ The contract is not changed. Everything the class did not define, and we need, i
 Idle parking is a behavior of the elevator, not of the algorithm (the contract has no message that moves an elevator without a request), so it is the same for both algorithms.
 The algorithm never sees these settings, except `DOOR_DWELL_S`, which it uses as an estimate (default 3 s).
 
+## The algorithm on an ESP32
+The same algorithm running on an ESP32 with MicroPython (in the free Wokwi online simulator). The console at the bottom right shows the decisions. Details and steps: [esp32/README.md](esp32/README.md).
+
+![The algorithm running on an ESP32 with MicroPython in the Wokwi simulator](docs/images/wokwi-esp32-run.png)
+
 ## Results so far (full summary: [docs/results.md](docs/results.md))
 Average over 4 seeds (about 260 requests each), the example building with 2 elevators:
 
