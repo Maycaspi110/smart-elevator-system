@@ -15,6 +15,7 @@ PC: simulation.py  --WiFi, one JSON line per message-->  ESP32: server.py -> nod
 | `server.py` | board and PC | A small TCP server: one JSON message per line in, one line out |
 | `main.py` | board | Connects to your WiFi and starts the server |
 | `wifi_config.example.py` | board | Copy to `wifi_config.py` and fill in your WiFi name and password. Never commit it |
+| `wokwi_main.py` | online simulator | Everything in one file, made by `make_wokwi_file.py`. Paste it as `main.py` in Wokwi |
 | `demo.py` | board or online simulator | A demo with no network: prints the decisions for a few requests |
 | `../simulator/esp_link.py` | PC | `RemoteAllocator`: the simulation uses it instead of the local algorithm |
 
@@ -43,9 +44,10 @@ At the end it prints `Same result as on the PC: True`.
 
 ## 2. The free online simulator (no board needed)
 Wokwi (https://wokwi.com) simulates an ESP32 in the browser. It runs in the cloud, so your PC cannot connect to it, but it is good for showing the algorithm running on an ESP32 with MicroPython. (The steps are from memory and the site may look a little different.)
-1. New project, choose ESP32 with MicroPython.
-2. Add the files `node.py`, `allocation.py`, `motion.py`, `route_planner.py` (copy the contents), and put the contents of `demo.py` in `main.py`.
-3. Press play. The console prints the decision for each request.
+1. Go to https://wokwi.com, choose a new ESP32 project with MicroPython.
+2. Open `esp32/wokwi_main.py` from this repo (it is the whole algorithm and the demo in one file), copy all of it, and paste it into the `main.py` tab in Wokwi, replacing what is there.
+3. Press the green play button. The console under the code prints the decision for each request.
+(If you change the algorithm, run `python esp32/make_wokwi_file.py` to rebuild that file.)
 
 ## 3. A real ESP32 (when you have one)
 1. Install MicroPython on the board (https://micropython.org/download/ESP32_GENERIC/), and a tool to copy files, for example Thonny or `mpremote`.
