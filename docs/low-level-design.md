@@ -1,0 +1,58 @@
+# Low-Level Design
+
+Files are in `simulator/`. Data passed between components follows [CONTRACT.md](CONTRACT.md).
+
+## motion.py (functions)
+| Function | Purpose |
+|---|---|
+| `travel_time(distance_floors, max_speed, acceleration)` | Seconds for a trip that starts and ends at rest |
+| `braking_start_time(distance_floors, max_speed, acceleration)` | Seconds after departure when braking starts |
+| `distance_covered(elapsed, distance_floors, max_speed, acceleration)` | Floors covered after `elapsed` seconds |
+
+## route_planner.py
+`RoutePlanner.order_stops(current_floor, direction, waiting, onboard)` returns the stop floors in LOOK order.
+- `waiting`: list of `(src, dst)` for passengers not yet picked up
+- `onboard`: list of destination floors of passengers inside
+- `direction`: `UP`, `DOWN` or `IDLE`
+
+## passenger.py
+`Passenger(request_id, time_s, src, dst, weight_kg, boarding_z)`: the simulator's view of a passenger. The algorithm never sees it.
+`total_time()` measures from the first call, even if the request was repeated.
+
+## elevator.py
+`Elevator(config, door_dwell_s)`: a simulated elevator.
+| Method | Purpose |
+|---|---|
+| `add_request(passenger)` | Assigns a passenger to this elevator |
+| `step(dt)` | Advances `dt` seconds. Returns events `(time, "PICKUP" / "DROPOFF" / "FULL", passenger, floor)` |
+| `state()` | Returns an `ElevatorState` dict |
+| `queue()` | The planned stops, in LOOK order |
+| `is_idle()`, `is_overloaded()` | Status checks |
+
+## allocation.py
+Both algorithms have the same two operations, so they can be swapped. Both take the contract's config dict in the constructor.
+| Class | Role |
+|---|---|
+| `Allocator` | Base class. Keeps one `ElevatorModel` per elevator |
+| `NearestElevator` | Baseline: the elevator closest to `src` |
+| `LowestAddedTime` | Our method: lowest (new passenger's time + delay to others) |
+
+| Method | Purpose |
+|---|---|
+| `update_state(state)` | Takes an `ElevatorState` dict and corrects the model |
+| `allocate(request)` | Takes a `Request` dict, returns a `Response` dict, and records the assignment |
+
+`ElevatorModel` holds `floor`, `direction`, `waiting` (list of `(request_id, src, dst)`) and `onboard` (list of `(request_id, dst)`).
+
+How the model is inferred, because `ElevatorState` has no direction and no passenger list:
+- Direction comes from the first stop in `queue`. An empty queue means idle.
+- A waiting passenger whose `src` left the queue is now inside.
+- An inside passenger whose `dst` left the queue got out.
+- If `persons` is reported and is lower than the model's count, the extra passengers were refused (elevator full).
+- A report older than the last one is ignored.
+
+Known simplifications of the estimate: an elevator is treated as starting from rest at its reported floor (the report does not say how far into the trip it is), and boarding uses the mean time.
+If every suitable elevator is expected to be full, the cost also includes the time until the elevator finishes its route.
+
+## Still to build
+`Simulation` (runs the clock, sends requests, collects `output.csv`), GUI, and the ESP32 communication.
