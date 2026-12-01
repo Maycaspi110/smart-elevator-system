@@ -1,6 +1,6 @@
 # Results
 
-Short summary of the assignment (item 12). The ESP32 part is written and tested against a pretend board on the PC (see `esp32/README.md`); it has not been run on real hardware.
+Short summary of the assignment (item 12). The algorithm ran on MicroPython in a free online ESP32 simulator, and the WiFi link was tested against a pretend board on the PC (see `esp32/README.md`). It has not been run on a physical board.
 
 ## What we built
 - A request generator, a simulator (elevators with motion, doors, boarding and weight), and two allocation methods with the same interface.
@@ -35,8 +35,8 @@ All the experiments, with numbers, are in [testing-strategy.md](testing-strategy
 - The algorithm decides once per request and never changes its mind. A later request can make an earlier choice look worse.
 - The time estimate treats a moving elevator as if it started from rest at its last reported floor, and uses the average boarding time.
 - Passenger weights are random values we invented (`settings.py`), not measurements.
-- The algorithm and the board code are written for MicroPython, and the whole message flow was tested against a pretend ESP32 on the PC, but we have not run it on real hardware or on MicroPython itself.
+- The algorithm ran on MicroPython v1.21.0 in the Wokwi ESP32 simulator and made the same three decisions as on the PC. The network part (the server that talks to the simulation) was tested only against a pretend board on the PC. We have not run anything on a physical ESP32.
 
 ## Still to do
-- Run it on a real ESP32, or in the free online simulator (steps in `esp32/README.md`).
+- Run it on a physical ESP32 (steps in `esp32/README.md`).
 - Try other buildings (three or more elevators) and other traffic patterns.

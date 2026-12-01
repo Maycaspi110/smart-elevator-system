@@ -58,4 +58,5 @@ Wokwi (https://wokwi.com) simulates an ESP32 in the browser. It runs in the clou
 
 ## What was tested, and what was not
 - **Tested:** the messages, the server and the client over a real network connection to a pretend board, and that a whole simulation gives exactly the same rows as running the algorithm on the PC (`tests/test_esp.py`).
-- **Not tested:** real hardware, and MicroPython itself. The code avoids features MicroPython lacks, but it has not been run there. If something fails on the board, the first suspects are a missing file, or memory.
+- **Run on MicroPython:** the demo (`wokwi_main.py`) ran on MicroPython v1.21.0 in the Wokwi simulator and gave the same decisions as the PC (R1 to E2, R2 to E1, R3 to E2).
+- **Not tested:** a physical board, and the WiFi server (`main.py`, `server.py`) on MicroPython. If something fails there, the first suspects are a missing file, WiFi settings, or memory.

@@ -115,7 +115,7 @@ We ran the whole simulation twice, once with the algorithm on the PC and once as
 - **Boarding time:** the contract example (5.10 and 22.22) only matches when the boarding time has no randomness, so that test uses `std = 0`.
 
 ## Not tested yet, and known limits
-- **MicroPython / ESP32:** the algorithm is written to run there (no dependency on the simulator), but we have not run it on MicroPython yet.
+- **Physical ESP32:** the algorithm ran on MicroPython v1.21.0 in the Wokwi online simulator, and gave the same three decisions as on the PC. But the WiFi server (`main.py`, `server.py`) was tested only against a pretend board on the PC, and nothing has run on a physical board.
 - **The GUI** is checked by looking at screenshots, not by automatic tests.
 - **One building** (the example config, two elevators) and **one traffic pattern.** We have not tried three or more elevators, or other building sizes.
 - **The algorithm's estimate** treats a moving elevator as if it started from rest at its last reported floor, and uses the mean boarding time. It is an estimate, so the choice is not always the best one.

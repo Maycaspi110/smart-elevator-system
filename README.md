@@ -110,7 +110,7 @@ If you prefer to open the file yourself: it must open in a *browser* (Chrome, Ed
 | Allocation algorithms (baseline and ours) | Done |
 | Simulation and `output.csv` | Done |
 | GUI (`gui/index.html`) | Done |
-| ESP32 (`esp32/`) | Written and tested against a pretend board; not run on real hardware yet |
+| ESP32 (`esp32/`) | The algorithm ran on MicroPython in the Wokwi simulator; the WiFi link was tested against a pretend board; not run on a physical board yet |
 | Results | Planned |
 
 ## Our additions to the contract (`simulator/settings.py`)
