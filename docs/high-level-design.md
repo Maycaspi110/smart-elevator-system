@@ -36,3 +36,8 @@ The same allocation method is developed and tested on the PC first, and then run
 
 ## To Clarify with the Class
 - The contract's response contains no stop order. How should simulators and algorithms from different teams agree on it?
+
+## Sensors (on the real elevator, ESP32)
+- **Door obstruction:** an infrared beam (or a light curtain) across the doorway. While the beam is blocked, the door does not close and the dwell timer restarts. In the simulator this is `door_dwell_s`: the door closes only after that many seconds with no one passing.
+- **Load:** load cells under the cabin floor, read through an HX711 amplifier connected to the ESP32. The ESP32 sums the readings, subtracts the empty-cabin weight, and reports `load_kg`. If it is above `max_weight_kg`, the last passenger leaves and sends a new request. In the simulator, each passenger has a random weight (`PASSENGER_WEIGHT_KG` in settings.py), and the elevator adds it when the passenger boards.
+- The contract has no field for the door sensor. It only affects timing, which the algorithm learns from `ElevatorState`.
