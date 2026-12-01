@@ -29,7 +29,16 @@
   .panels { flex:1; min-height:0; display:flex; gap:12px; }
   .panel { flex:1 1 0; min-width:0; display:flex; flex-direction:column; background:var(--panel);
            border:1px solid var(--line); border-radius:10px; overflow:hidden; }
-  .panel h2 { font-size:15px; margin:0; padding:8px 12px; border-bottom:1px solid var(--line); }
+  .panel h2 { font-size:15px; margin:0; padding:6px 12px; border-bottom:1px solid var(--line); }
+  .panel h2 select { font-weight:600; font-size:15px; padding:3px 8px; max-width:100%; }
+  .compare { position:fixed; top:56px; right:14px; z-index:5; background:var(--panel); border:1px solid var(--line);
+             border-radius:10px; padding:12px 14px; box-shadow:0 8px 28px rgba(0,0,0,.25); max-width:640px; }
+  .compare[hidden] { display:none; }
+  .compare table { border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  .compare th, .compare td { padding:3px 10px; text-align:right; border-bottom:1px solid var(--line); }
+  .compare th:first-child, .compare td:first-child { text-align:left; }
+  .compare tr.ours td { font-weight:700; color:var(--accent); }
+  .compare p { margin:8px 0 0; color:var(--muted); font-size:12px; }
   .view { position:relative; flex:1; min-height:0;
           background:linear-gradient(var(--sky1), var(--sky2)); }
   .view canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
@@ -58,11 +67,13 @@
   </select></label>
   <input id="slider" type="range" min="0" max="1" step="0.1" value="0" aria-label="Time">
   <span class="clock" id="clock">0:00</span>
+  <button id="compareBtn">Compare all</button>
 </div>
+<div class="compare" id="compare" hidden></div>
 <div class="hint"><b>20x</b> = 20 simulated seconds pass in every real second.
   <b>E1 3/13</b> = 3 people inside, at most 13 allowed. The number above each person is the floor they want.
   <span style="color:#3b82f6">Blue = going up</span>, <span style="color:#d98a00">orange = going down</span>.
-  Same passengers in both buildings.</div>
+  Same passengers in both buildings. Use the menu above each building to pick another rule.</div>
 <p id="error"></p>
 <div class="panels" id="panels"></div>
 
@@ -70,7 +81,12 @@
 <script src="data.js"></script>
 <script>
 "use strict";
-const NAMES = { nearest: "Baseline: Nearest Elevator", lowest: "Ours: Lowest Added Time" };
+const NAMES = {
+  nearest: "Baseline: Nearest Elevator", lowest: "Ours: Lowest Added Time",
+  least_loaded: "Least Loaded", round_robin: "Round Robin", random: "Random",
+  shabbat: "Shabbat Elevator (stops at every floor)"
+};
+const ORDER = ["nearest", "lowest", "least_loaded", "round_robin", "random", "shabbat"];
 const UP = 0x3b82f6, DOWN = 0xf59e0b;
 
 // --- motion: the same formulas as simulator/motion.py ---
@@ -172,7 +188,7 @@ function sprite(text, bg, fg, w, h) {
   s.scale.set(w, h, 1); s.renderOrder = 10; return s;
 }
 
-function makePanel(name, run, config) {
+function makePanel(name, run, config, choices, onPick) {
   const floors = floorsOf(config.building.floors);
   const lo = Math.min(...floors), hi = Math.max(...floors);
   const ids = Object.keys(run.elevators);
@@ -185,12 +201,19 @@ function makePanel(name, run, config) {
 
   const section = document.createElement("section");
   section.className = "panel";
-  section.innerHTML = '<h2></h2><div class="view"><div class="hud top">' +
+  section.innerHTML = '<h2><select class="rule" aria-label="Rule"></select></h2><div class="view"><div class="hud top">' +
     '<div class="chip"><b data-k="done">0</b><span>arrived</span></div>' +
     '<div class="chip"><b data-k="wait">-</b><span>avg wait (s)</span></div>' +
     '<div class="chip"><b data-k="total">-</b><span>avg total (s)</span></div></div>' +
     '<div class="hud bottom"></div></div>';
-  section.querySelector("h2").textContent = NAMES[name] || name;
+  const menu = section.querySelector("select.rule");
+  for (const c of choices) {
+    const option = document.createElement("option");
+    option.value = c; option.textContent = NAMES[c] || c;
+    menu.appendChild(option);
+  }
+  menu.value = name;
+  menu.onchange = () => onPick(menu.value);
   const view = section.querySelector(".view");
   const status = section.querySelector(".hud.bottom");
 
@@ -355,7 +378,11 @@ function makePanel(name, run, config) {
     set("total", done ? (total / done).toFixed(1) : "-");
     renderer.render(scene, camera);
   }
-  return { section, view, draw, resize };
+  function destroy() {
+    renderer.dispose();
+    if (renderer.forceContextLoss) renderer.forceContextLoss();
+  }
+  return { section, view, draw, resize, destroy, end: run.end };
 }
 
 // --- page ---
@@ -366,21 +393,42 @@ function start() {
       "No data. Run: python simulator/simulation.py (it creates gui/data.js).";
     return;
   }
-  const panels = [];
-  let end = 0;
-  for (const name of Object.keys(data.runs)) {
-    const run = buildRun(data.runs[name], data.config, data.tracks ? data.tracks[name] : null);
-    end = Math.max(end, run.end);
-    const p = makePanel(name, run, data.config);
-    document.getElementById("panels").appendChild(p.section);
-    panels.push(p);
+  const available = ORDER.filter(n => data.runs[n]).concat(Object.keys(data.runs).filter(n => !ORDER.includes(n)));
+  const runs = {};                      // built once per rule, when first needed
+  function runOf(name) {
+    if (!runs[name]) runs[name] = buildRun(data.runs[name], data.config, data.tracks ? data.tracks[name] : null);
+    return runs[name];
   }
+  const panelsEl = document.getElementById("panels");
+  const panels = [];
+  let observer = null;
+  function mount(i, name) {
+    const p = makePanel(name, runOf(name), data.config, available, picked => { mount(i, picked); settle(); });
+    if (panels[i]) {
+      if (observer) observer.unobserve(panels[i].view);
+      panelsEl.replaceChild(p.section, panels[i].section);
+      panels[i].destroy();
+      panels[i] = p;
+    } else {
+      panelsEl.appendChild(p.section);
+      panels[i] = p;
+    }
+    if (observer) observer.observe(p.view);
+  }
+  // The page opens with the baseline and ours. #l=shabbat&r=lowest picks others (handy for a link)
+  const pick = (key, fallback) => { const m = new RegExp(key + "=([a-z_]+)").exec(location.hash); return m && data.runs[m[1]] ? m[1] : fallback; };
+  [pick("l", "nearest"), pick("r", "lowest")].forEach((name, i) => mount(i, name));
+  const endOf = () => Math.max(...panels.map(p => p.end));
+  let end = 0;
   const slider = document.getElementById("slider"), clock = document.getElementById("clock");
   const playBtn = document.getElementById("play"), speed = document.getElementById("speed");
-  slider.max = Math.ceil(end) + 5;
+  const setEnd = () => { slider.max = Math.ceil(endOf()) + 5; };
+  setEnd();
   // #t=300 opens the page at second 300
   const fromHash = /t=(\d+)/.exec(location.hash);
   let t = fromHash ? Math.min(+fromHash[1], +slider.max) : 0, playing = false, last = null;
+  // After choosing another rule: the run may be shorter or longer
+  function settle() { setEnd(); t = Math.min(t, +slider.max); refit(); }
 
   function render() {
     slider.value = t;
@@ -404,8 +452,27 @@ function start() {
   };
   slider.oninput = () => { t = +slider.value; render(); };
   // Measure only after both panels are in the page, and again whenever the size changes
-  const refit = () => { panels.forEach(p => p.resize()); render(); };
-  if (window.ResizeObserver) panels.forEach(p => new ResizeObserver(refit).observe(p.view));
+  function refit() { panels.forEach(p => p.resize()); render(); }
+  if (window.ResizeObserver) {
+    observer = new ResizeObserver(refit);
+    panels.forEach(p => observer.observe(p.view));
+  }
+
+  // The table of all the rules (the final numbers of the whole hour)
+  const compare = document.getElementById("compare");
+  document.getElementById("compareBtn").onclick = () => {
+    if (!compare.hidden) { compare.hidden = true; return; }
+    const sums = data.summaries || {};
+    const rows = available.filter(n => sums[n]).sort((a, b) => sums[a].avg_total_s - sums[b].avg_total_s);
+    compare.innerHTML = '<table><tr><th>Rule (this hour, same passengers)</th><th>Avg wait (s)</th>' +
+      '<th>Avg total (s)</th><th>Repeated calls</th></tr>' +
+      rows.map(n => '<tr' + (n === "lowest" ? ' class="ours"' : '') + '><td>' + (NAMES[n] || n) + '</td><td>' +
+        sums[n].avg_wait_s.toFixed(1) + '</td><td>' + sums[n].avg_total_s.toFixed(1) + '</td><td>' +
+        sums[n].repeated_calls + '</td></tr>').join("") +
+      '</table><p>Sorted by total time, best first. The averages over several seeds and buildings are in docs/experiments.md.</p>';
+    compare.hidden = false;
+  };
+  if (/compare/.test(location.hash)) document.getElementById("compareBtn").onclick();
   window.addEventListener("resize", refit);
   refit();
 }

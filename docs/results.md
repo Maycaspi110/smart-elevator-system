@@ -40,7 +40,7 @@ We also compared it with round robin, least loaded, random, and a "Shabbat eleva
 | Random | 125.4 | 92.1 | 107.8 |
 | Shabbat elevator | 490.5 | 520.7 | 463.6 |
 
-Ours is the fastest in all three. The gap is the largest (30%) when one elevator is fast and the other slow, because our method uses each elevator's own speed in its estimate. More: [experiments.md](experiments.md).
+Ours is the fastest in all three. The gap is the largest (30%) when one elevator is fast and the other slow, because our method uses each elevator's own speed in its estimate. More: [experiments.md](experiments.md). (The GUI's comparison table is for one hour only, and there "least loaded" is about as good as ours, 77.7 against 78.8 seconds. The averages over seeds and buildings above are the fair comparison.)
 
 All the experiments, with numbers, are in [testing-strategy.md](testing-strategy.md).
 

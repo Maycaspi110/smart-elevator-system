@@ -79,7 +79,7 @@ Reads an `output.csv` and computes the metrics without running the simulation: `
 It reports two views: by request id (the contract's definition, `total = DROPOFF - ASSIGN`) and by passenger, measured from the first call. A repeated call (`R7`, `R7.1`) is linked by the id convention of our simulator. Ids that do not follow it are treated as separate passengers.
 
 ## gui/index.html
-A static page, no server. It reads `gui/data.js` (the config and the `output.csv` rows of each algorithm) and redraws the building at any time. It rebuilds the elevator movement from the stops in the rows, using the same motion formulas as `motion.py`.
+A static page, no server. It reads `gui/data.js` (the config, the `output.csv` rows of every rule, the elevators' positions over time, and the summary numbers). Each building has a menu to pick the rule, and the **Compare all** button shows the summary table. `#l=shabbat&r=lowest` in the address picks the rules, and `#compare` opens the table and redraws the building at any time. It rebuilds the elevator movement from the stops in the rows, using the same motion formulas as `motion.py`.
 
 ## esp32/ and esp_link.py
 See `esp32/README.md`. `Node.handle(message) -> dict` is the brain (config, request, error), `serve(handler, host, port)` is a one-JSON-line-per-message TCP server (the same code runs on the board and on the PC), and `RemoteAllocator(config, host, port)` is the PC side: it has `update_state` and `allocate`, like the local algorithms, so `Simulation` uses it without any change.

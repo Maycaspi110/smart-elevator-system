@@ -70,13 +70,13 @@ def save_output(rows, path):
             writer.writerow({**row, "time_s": f"{row['time_s']:.2f}"})
 
 
-def save_gui_data(config, runs, path, tracks=None):
+def save_gui_data(config, runs, path, tracks=None, summaries=None):
     """Writes what the GUI page needs: the config, the output rows of each algorithm,
     and (for the 3D view) where each elevator was over time.
 
     A .js file, not .json, so the page also works when opened straight from the disk.
     """
-    data = {"config": config, "runs": runs, "tracks": tracks or {}}
+    data = {"config": config, "runs": runs, "tracks": tracks or {}, "summaries": summaries or {}}
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8") as file:
         file.write("window.SIM_DATA = " + json.dumps(data) + ";\n")
@@ -296,7 +296,7 @@ def main():
     print("%-9s %-12s %10s %9s %12s %13s %13s" %
           ("algorithm", "idle parking", "passengers", "repeated",
            "avg wait (s)", "avg total (s)", "max total (s)"))
-    runs, tracks = {}, {}
+    runs, tracks, summaries = {}, {}, {}
     for parking_name, parking in (("off", {}), ("on", None)):
         for name in ALGORITHMS:
             sim = run_algorithm(name, config, requests, parking)
@@ -305,10 +305,19 @@ def main():
                   (name, parking_name, s["passengers"], s["repeated_calls"],
                    s["avg_wait_s"], s["avg_total_s"], s["max_total_s"]))
             if parking_name == "on":       # the files show the configured behavior
-                runs[name], tracks[name] = sim.rows, sim.tracks
+                runs[name], tracks[name], summaries[name] = sim.rows, sim.tracks, s
                 if name == "lowest":
                     save_output(sim.rows, args.output)
-    save_gui_data(config, runs, GUI_DATA_PATH, tracks)
+    # The other rules, only for the GUI (the experiments are in experiments.py)
+    from baselines import ALL as RULES
+    for name, (cls, sweep) in RULES.items():
+        if name not in runs:
+            sim = Simulation(config, requests, cls(config), sweep=sweep)
+            sim.run()
+            runs[name], tracks[name], summaries[name] = sim.rows, sim.tracks, sim.summary()
+            print("%-12s (for the GUI) avg wait %.1f s, avg total %.1f s" %
+                  (name, summaries[name]["avg_wait_s"], summaries[name]["avg_total_s"]))
+    save_gui_data(config, runs, GUI_DATA_PATH, tracks, summaries)
     print("Wrote", args.output, "and", GUI_DATA_PATH)
     if args.esp:
         from esp_link import RemoteAllocator
