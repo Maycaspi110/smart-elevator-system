@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elevator Simulation</title>
+<style>
+  :root { --bg:#f4f6f8; --panel:#fff; --text:#1d2733; --muted:#66727f; --line:#d5dbe1;
+          --car:#2f7de1; --car-full:#d9534f; --wait:#e8a317; --inside:#fff; --accent:#2f7de1; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14181d; --panel:#1d242c; --text:#e6ebf0; --muted:#97a3af; --line:#34404c;
+            --car:#4a90e8; --car-full:#e0645f; --wait:#f0b429; --inside:#14181d; --accent:#4a90e8; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:16px; background:var(--bg); color:var(--text);
+         font:15px/1.4 system-ui, sans-serif; }
+  h1 { font-size:20px; margin:0 0 12px; }
+  .controls { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:12px; }
+  button, select { font:inherit; padding:6px 14px; border:1px solid var(--line); border-radius:6px;
+                   background:var(--panel); color:var(--text); cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  input[type=range] { flex:1; min-width:200px; accent-color:var(--accent); }
+  .clock { font-variant-numeric:tabular-nums; min-width:150px; }
+  .panels { display:flex; flex-wrap:wrap; gap:16px; }
+  .panel { flex:1 1 380px; background:var(--panel); border:1px solid var(--line);
+           border-radius:10px; padding:12px; min-width:0; }
+  .panel h2 { font-size:16px; margin:0 0 4px; }
+  .panel canvas { width:100%; height:auto; display:block; }
+  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:8px; }
+  .stat b { display:block; font-size:18px; font-variant-numeric:tabular-nums; }
+  .stat span { color:var(--muted); font-size:12px; }
+  .legend { color:var(--muted); font-size:13px; margin-top:12px; }
+  #error { color:#d9534f; }
+</style>
+</head>
+<body>
+<h1>Elevator Simulation</h1>
+<p id="error"></p>
+<div class="controls">
+  <button id="play">Play</button>
+  <select id="speed" aria-label="Speed">
+    <option value="1">1x</option><option value="5">5x</option>
+    <option value="20" selected>20x</option><option value="60">60x</option><option value="200">200x</option>
+  </select>
+  <input id="slider" type="range" min="0" max="1" step="0.1" value="0" aria-label="Time">
+  <span class="clock" id="clock">0:00</span>
+</div>
+<div class="panels" id="panels"></div>
+<p class="legend">Same requests, same passengers, two allocation methods.
+  Orange dots: waiting at a floor. Blue box: an elevator, with the number of passengers inside (red when full).
+  Data comes from the simulator: run <code>python simulator/simulation.py</code> to refresh it.</p>
+
+<script src="data.js"></script>
+<script>
+"use strict";
+const NAMES = { nearest: "Baseline: Nearest Elevator", lowest: "Ours: Lowest Added Time" };
+
+// --- motion: the same formulas as simulator/motion.py ---
+function travelTime(d, v, a) {
+  d = Math.abs(d); if (d === 0) return 0;
+  return d >= v * v / a ? d / v + v / a : 2 * Math.sqrt(d / a);
+}
+function covered(t, d, v, a) {
+  d = Math.abs(d);
+  const total = travelTime(d, v, a);
+  if (t >= total) return d;
+  const brake = d >= v * v / a ? d / v : Math.sqrt(d / a);
+  if (t > brake) return d - 0.5 * a * (total - t) ** 2;
+  const tv = v / a;
+  return t <= tv ? 0.5 * a * t * t : 0.5 * a * tv * tv + v * (t - tv);
+}
+function floorsOf(f) {
+  if (Array.isArray(f)) return f.slice();
+  const r = []; for (let i = f.min; i <= f.max; i++) r.push(i); return r;
+}
+
+// --- turn the output rows into something drawable ---
+function buildRun(rows, config) {
+  const elevators = {};
+  for (const e of config.building.elevators) {
+    elevators[e.id] = { cfg: e, stops: [], floorsServed: new Set(floorsOf(e.floors)) };
+  }
+  // Passengers: a refused call keeps only an ASSIGN row; its repeat has id "R7.1"
+  const people = {};
+  for (const r of rows) {
+    const base = r.request_id.split(".")[0];
+    const p = people[base] || (people[base] = { calls: [], src: r.src, dst: r.dst });
+    let call = p.calls.find(c => c.id === r.request_id);
+    if (!call) { call = { id: r.request_id, elevator: r.elevator_id }; p.calls.push(call); }
+    call[r.event] = r.time_s;
+  }
+  for (const p of Object.values(people)) p.calls.sort((a, b) => a.ASSIGN - b.ASSIGN);
+
+  // Stops: rows of the same elevator and floor that are close in time are one stop
+  const events = rows.filter(r => r.event !== "ASSIGN")
+    .sort((a, b) => a.time_s - b.time_s);
+  for (const r of events) {
+    const list = elevators[r.elevator_id].stops;
+    const last = list[list.length - 1];
+    if (last && last.floor === r.floor && r.time_s - last.open < 15) continue;
+    list.push({ floor: r.floor, open: r.time_s });
+  }
+  let end = 0;
+  for (const r of rows) end = Math.max(end, r.time_s);
+  return { elevators, people, end };
+}
+
+function elevatorFloor(el, t) {
+  const c = el.cfg; let floor = c.initial_floor;
+  for (const s of el.stops) {
+    const d = s.floor - floor;
+    const arrive = s.open - c.door_open_s;
+    const depart = arrive - travelTime(d, c.max_speed_floors_per_s, c.acceleration_floors_per_s2);
+    if (t < depart) return floor;
+    if (t < arrive) {
+      return floor + Math.sign(d) * covered(t - depart, d, c.max_speed_floors_per_s,
+                                            c.acceleration_floors_per_s2);
+    }
+    floor = s.floor;
+  }
+  return floor;
+}
+
+// --- one panel per algorithm ---
+const FLOOR_H = 22, TOP = 8, LEFT = 120, SHAFT_W = 64, GAP = 14;
+function makePanel(name, run, config) {
+  const floors = floorsOf(config.building.floors);
+  const lo = Math.min(...floors), hi = Math.max(...floors);
+  const ids = Object.keys(run.elevators);
+  const width = LEFT + ids.length * (SHAFT_W + GAP) + 10;
+  const height = TOP * 2 + (hi - lo + 1) * FLOOR_H;
+
+  const section = document.createElement("section");
+  section.className = "panel";
+  section.innerHTML = '<h2></h2><canvas></canvas><div class="stats">' +
+    '<div class="stat"><b data-k="done">0</b><span>arrived</span></div>' +
+    '<div class="stat"><b data-k="wait">-</b><span>avg wait (s)</span></div>' +
+    '<div class="stat"><b data-k="total">-</b><span>avg total time (s)</span></div></div>';
+  section.querySelector("h2").textContent = NAMES[name] || name;
+  const canvas = section.querySelector("canvas");
+  canvas.width = width * 2; canvas.height = height * 2;   // sharper on high-DPI screens
+  const ctx = canvas.getContext("2d");
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const yOf = f => TOP + (hi - f) * FLOOR_H;
+
+  function draw(t) {
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    ctx.font = "11px system-ui, sans-serif"; ctx.textBaseline = "middle";
+    for (let f = lo; f <= hi; f++) {
+      const y = yOf(f);
+      ctx.strokeStyle = css("--line"); ctx.beginPath();
+      ctx.moveTo(40, y + FLOOR_H); ctx.lineTo(width, y + FLOOR_H); ctx.stroke();
+      ctx.fillStyle = css("--muted"); ctx.textAlign = "right";
+      ctx.fillText(String(f), 30, y + FLOOR_H / 2);
+    }
+    // waiting passengers
+    const waiting = {};
+    for (const p of Object.values(run.people)) {
+      for (let i = 0; i < p.calls.length; i++) {
+        const c = p.calls[i], next = p.calls[i + 1];
+        const stop = c.PICKUP !== undefined ? c.PICKUP : (next ? next.ASSIGN : Infinity);
+        if (t >= p.calls[0].ASSIGN && t >= c.ASSIGN && t < stop) { waiting[p.src] = (waiting[p.src] || 0) + 1; break; }
+      }
+    }
+    for (const [f, n] of Object.entries(waiting)) {
+      const y = yOf(+f) + FLOOR_H / 2;
+      ctx.fillStyle = css("--wait");
+      for (let i = 0; i < Math.min(n, 8); i++) {
+        ctx.beginPath(); ctx.arc(46 + i * 9, y, 3.5, 0, 7); ctx.fill();
+      }
+      if (n > 8) { ctx.fillStyle = css("--text"); ctx.textAlign = "left"; ctx.fillText("+" + (n - 8), 46 + 8 * 9, y); }
+    }
+    // elevators
+    ids.forEach((id, i) => {
+      const el = run.elevators[id], x = LEFT + i * (SHAFT_W + GAP);
+      ctx.strokeStyle = css("--line"); ctx.strokeRect(x, TOP, SHAFT_W, height - TOP * 2);
+      ctx.fillStyle = css("--muted"); ctx.textAlign = "center";
+      for (const f of el.floorsServed) ctx.fillRect(x + 1, yOf(f) + FLOOR_H - 1, 5, 1);
+      let inside = 0;
+      for (const p of Object.values(run.people)) {
+        for (const c of p.calls) {
+          if (c.elevator === id && c.PICKUP !== undefined && t >= c.PICKUP && t < c.DROPOFF) inside++;
+        }
+      }
+      const y = yOf(elevatorFloor(el, t));
+      ctx.fillStyle = inside >= el.cfg.max_persons ? css("--car-full") : css("--car");
+      ctx.fillRect(x + 4, y + 2, SHAFT_W - 8, FLOOR_H - 3);
+      ctx.fillStyle = "#fff"; ctx.textAlign = "center";
+      ctx.fillText(id + "  " + inside + "/" + el.cfg.max_persons, x + SHAFT_W / 2, y + FLOOR_H / 2);
+    });
+    // numbers so far
+    let done = 0, wait = 0, total = 0;
+    for (const p of Object.values(run.people)) {
+      const last = p.calls[p.calls.length - 1], first = p.calls[0].ASSIGN;
+      if (last.DROPOFF !== undefined && last.DROPOFF <= t) {
+        done++; wait += last.PICKUP - first; total += last.DROPOFF - first;
+      }
+    }
+    const set = (k, v) => section.querySelector('[data-k="' + k + '"]').textContent = v;
+    set("done", done);
+    set("wait", done ? (wait / done).toFixed(1) : "-");
+    set("total", done ? (total / done).toFixed(1) : "-");
+  }
+  return { section, draw };
+}
+
+// --- page ---
+function start() {
+  const data = window.SIM_DATA;
+  if (!data) {
+    document.getElementById("error").textContent =
+      "No data. Run: python simulator/simulation.py (it creates gui/data.js).";
+    return;
+  }
+  const panels = [];
+  let end = 0;
+  for (const name of Object.keys(data.runs)) {
+    const run = buildRun(data.runs[name], data.config);
+    end = Math.max(end, run.end);
+    const p = makePanel(name, run, data.config);
+    document.getElementById("panels").appendChild(p.section);
+    panels.push(p);
+  }
+  const slider = document.getElementById("slider"), clock = document.getElementById("clock");
+  const playBtn = document.getElementById("play"), speed = document.getElementById("speed");
+  slider.max = Math.ceil(end) + 5;
+  // #t=300 opens the page at second 300
+  const fromHash = /t=(\d+)/.exec(location.hash);
+  let t = fromHash ? Math.min(+fromHash[1], +slider.max) : 0, playing = false, last = null;
+
+  function render() {
+    slider.value = t;
+    const m = Math.floor(t / 60), s = Math.floor(t % 60);
+    clock.textContent = m + ":" + String(s).padStart(2, "0") + " / " + Math.ceil(slider.max / 60) + " min";
+    for (const p of panels) p.draw(t);
+  }
+  function tick(now) {
+    if (!playing) return;
+    if (last !== null) t = Math.min(+slider.max, t + (now - last) / 1000 * +speed.value);
+    last = now;
+    render();
+    if (t >= +slider.max) { playing = false; playBtn.textContent = "Play"; return; }
+    requestAnimationFrame(tick);
+  }
+  playBtn.onclick = () => {
+    if (t >= +slider.max) t = 0;
+    playing = !playing; last = null;
+    playBtn.textContent = playing ? "Pause" : "Play";
+    if (playing) requestAnimationFrame(tick);
+  };
+  slider.oninput = () => { t = +slider.value; render(); };
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+  render();
+}
+start();
+</script>
+</body>
+</html>

@@ -5,16 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Elevator Simulation</title>
 <style>
-  :root { --bg:#f4f6f8; --panel:#fff; --text:#1d2733; --muted:#66727f; --line:#d5dbe1;
-          --car:#2f7de1; --car-full:#d9534f; --wait:#e8a317; --inside:#fff; --accent:#2f7de1; }
+  :root { --bg:#eef2f6; --panel:#fff; --text:#1d2733; --muted:#66727f; --line:#d5dbe1; --accent:#2f7de1; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#14181d; --panel:#1d242c; --text:#e6ebf0; --muted:#97a3af; --line:#34404c;
-            --car:#4a90e8; --car-full:#e0645f; --wait:#f0b429; --inside:#14181d; --accent:#4a90e8; }
+    :root { --bg:#14181d; --panel:#1d242c; --text:#e6ebf0; --muted:#97a3af; --line:#34404c; --accent:#4a90e8; }
   }
   * { box-sizing:border-box; }
-  body { margin:0; padding:16px; background:var(--bg); color:var(--text);
-         font:15px/1.4 system-ui, sans-serif; }
-  h1 { font-size:20px; margin:0 0 12px; }
+  body { margin:0; padding:16px; background:var(--bg); color:var(--text); font:15px/1.4 system-ui, sans-serif; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 12px; }
   .controls { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:12px; }
   button, select { font:inherit; padding:6px 14px; border:1px solid var(--line); border-radius:6px;
                    background:var(--panel); color:var(--text); cursor:pointer; }
@@ -22,19 +20,25 @@
   input[type=range] { flex:1; min-width:200px; accent-color:var(--accent); }
   .clock { font-variant-numeric:tabular-nums; min-width:150px; }
   .panels { display:flex; flex-wrap:wrap; gap:16px; }
-  .panel { flex:1 1 380px; background:var(--panel); border:1px solid var(--line);
-           border-radius:10px; padding:12px; min-width:0; }
-  .panel h2 { font-size:16px; margin:0 0 4px; }
-  .panel canvas { width:100%; height:auto; display:block; }
-  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:8px; }
-  .stat b { display:block; font-size:18px; font-variant-numeric:tabular-nums; }
+  .panel { flex:1 1 420px; background:var(--panel); border:1px solid var(--line); border-radius:10px;
+           padding:12px; min-width:0; }
+  .panel h2 { font-size:17px; margin:0 0 6px; }
+  .view { width:100%; height:860px; border-radius:8px; overflow:hidden; }
+  .view canvas { display:block; }
+  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:10px; }
+  .stat b { display:block; font-size:22px; font-variant-numeric:tabular-nums; }
   .stat span { color:var(--muted); font-size:12px; }
-  .legend { color:var(--muted); font-size:13px; margin-top:12px; }
+  .status { margin-top:8px; font-size:13px; color:var(--muted); }
+  .status div { display:flex; gap:8px; }
+  .status b { color:var(--text); min-width:24px; }
+  .legend { display:flex; flex-wrap:wrap; gap:16px; color:var(--muted); font-size:13px; margin:12px 0 0; align-items:center; }
+  .dot { display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:5px; vertical-align:-1px; }
   #error { color:#d9534f; }
 </style>
 </head>
 <body>
 <h1>Elevator Simulation</h1>
+<p class="sub">The same passengers, two allocation methods. Each person has the floor they want to go to above their head.</p>
 <p id="error"></p>
 <div class="controls">
   <button id="play">Play</button>
@@ -46,14 +50,20 @@
   <span class="clock" id="clock">0:00</span>
 </div>
 <div class="panels" id="panels"></div>
-<p class="legend">Same requests, same passengers, two allocation methods.
-  Orange dots: waiting at a floor. Blue box: an elevator, with the number of passengers inside (red when full).
-  Data comes from the simulator: run <code>python simulator/simulation.py</code> to refresh it.</p>
+<div class="legend">
+  <span><span class="dot" style="background:#3b82f6"></span>going up</span>
+  <span><span class="dot" style="background:#f59e0b"></span>going down</span>
+  <span>Glass boxes are the elevators; people inside are in the box. Gray marks: floors the elevator stops at.</span>
+</div>
+<p class="legend">Data comes from the simulator: run <code>python simulator/simulation.py</code> to refresh it.
+  Drawn with three.js (MIT license). A flat version: <a href="flat.html">flat.html</a>.</p>
 
+<script src="lib/three.min.js"></script>
 <script src="data.js"></script>
 <script>
 "use strict";
 const NAMES = { nearest: "Baseline: Nearest Elevator", lowest: "Ours: Lowest Added Time" };
+const UP = 0x3b82f6, DOWN = 0xf59e0b;
 
 // --- motion: the same formulas as simulator/motion.py ---
 function travelTime(d, v, a) {
@@ -78,9 +88,9 @@ function floorsOf(f) {
 function buildRun(rows, config) {
   const elevators = {};
   for (const e of config.building.elevators) {
-    elevators[e.id] = { cfg: e, stops: [], floorsServed: new Set(floorsOf(e.floors)) };
+    elevators[e.id] = { cfg: e, stops: [], floorsServed: floorsOf(e.floors) };
   }
-  // Passengers: a refused call keeps only an ASSIGN row; its repeat has id "R7.1"
+  // A refused call keeps only an ASSIGN row; its repeat has an id like "R7.1"
   const people = {};
   for (const r of rows) {
     const base = r.request_id.split(".")[0];
@@ -91,9 +101,8 @@ function buildRun(rows, config) {
   }
   for (const p of Object.values(people)) p.calls.sort((a, b) => a.ASSIGN - b.ASSIGN);
 
-  // Stops: rows of the same elevator and floor that are close in time are one stop
-  const events = rows.filter(r => r.event !== "ASSIGN")
-    .sort((a, b) => a.time_s - b.time_s);
+  // Rows of the same elevator and floor that are close in time are one stop
+  const events = rows.filter(r => r.event !== "ASSIGN").sort((a, b) => a.time_s - b.time_s);
   for (const r of events) {
     const list = elevators[r.elevator_id].stops;
     const last = list[list.length - 1];
@@ -105,104 +114,224 @@ function buildRun(rows, config) {
   return { elevators, people, end };
 }
 
-function elevatorFloor(el, t) {
+// Where the elevator is at time t (a fractional floor), and where it is heading
+function elevatorAt(el, t) {
   const c = el.cfg; let floor = c.initial_floor;
   for (const s of el.stops) {
     const d = s.floor - floor;
     const arrive = s.open - c.door_open_s;
     const depart = arrive - travelTime(d, c.max_speed_floors_per_s, c.acceleration_floors_per_s2);
-    if (t < depart) return floor;
+    if (t < depart) return { floor, heading: null };
     if (t < arrive) {
-      return floor + Math.sign(d) * covered(t - depart, d, c.max_speed_floors_per_s,
-                                            c.acceleration_floors_per_s2);
+      return { floor: floor + Math.sign(d) * covered(t - depart, d, c.max_speed_floors_per_s,
+                                                    c.acceleration_floors_per_s2), heading: s.floor };
     }
     floor = s.floor;
   }
-  return floor;
+  return { floor, heading: null };
 }
 
-// --- one panel per algorithm ---
-const FLOOR_H = 22, TOP = 8, LEFT = 120, SHAFT_W = 64, GAP = 14;
+// --- 3D drawing ---
+const H = 2.4, SHAFT_W = 4.2, SHAFT_GAP = 0.6, DEPTH = 6, LEFT_W = 9;
+
+const labelCache = {};
+function labelMaterial(text, bg, fg) {
+  const key = text + "|" + bg + "|" + fg;
+  if (!labelCache[key]) {
+    const c = document.createElement("canvas"); c.width = 192; c.height = 96;
+    const g = c.getContext("2d");
+    g.fillStyle = bg; g.beginPath(); g.roundRect ? g.roundRect(4, 8, 184, 80, 18) : g.rect(4, 8, 184, 80); g.fill();
+    g.fillStyle = fg; g.font = "bold 42px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(text, 96, 50);
+    labelCache[key] = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false });
+  }
+  return labelCache[key];
+}
+function sprite(text, bg, fg, w, h) {
+  const s = new THREE.Sprite(labelMaterial(text, bg, fg));
+  s.scale.set(w, h, 1); s.renderOrder = 10; return s;
+}
+
 function makePanel(name, run, config) {
   const floors = floorsOf(config.building.floors);
   const lo = Math.min(...floors), hi = Math.max(...floors);
   const ids = Object.keys(run.elevators);
-  const width = LEFT + ids.length * (SHAFT_W + GAP) + 10;
-  const height = TOP * 2 + (hi - lo + 1) * FLOOR_H;
+  const lobby = (config.building.metadata || {}).lobby_floor;
+  const totalH = (hi - lo + 1) * H;
+  const rightEdge = ids.length * (SHAFT_W + SHAFT_GAP);
+  const yOf = f => (f - lo) * H;
 
   const section = document.createElement("section");
   section.className = "panel";
-  section.innerHTML = '<h2></h2><canvas></canvas><div class="stats">' +
+  section.innerHTML = '<h2></h2><div class="view"></div><div class="stats">' +
     '<div class="stat"><b data-k="done">0</b><span>arrived</span></div>' +
     '<div class="stat"><b data-k="wait">-</b><span>avg wait (s)</span></div>' +
-    '<div class="stat"><b data-k="total">-</b><span>avg total time (s)</span></div></div>';
+    '<div class="stat"><b data-k="total">-</b><span>avg total time (s)</span></div></div>' +
+    '<div class="status"></div>';
   section.querySelector("h2").textContent = NAMES[name] || name;
-  const canvas = section.querySelector("canvas");
-  canvas.width = width * 2; canvas.height = height * 2;   // sharper on high-DPI screens
-  const ctx = canvas.getContext("2d");
-  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-  const yOf = f => TOP + (hi - f) * FLOOR_H;
+  const view = section.querySelector(".view");
+  const status = section.querySelector(".status");
 
-  function draw(t) {
-    ctx.setTransform(2, 0, 0, 2, 0, 0);
-    ctx.clearRect(0, 0, width, height);
-    ctx.font = "11px system-ui, sans-serif"; ctx.textBaseline = "middle";
-    for (let f = lo; f <= hi; f++) {
-      const y = yOf(f);
-      ctx.strokeStyle = css("--line"); ctx.beginPath();
-      ctx.moveTo(40, y + FLOOR_H); ctx.lineTo(width, y + FLOOR_H); ctx.stroke();
-      ctx.fillStyle = css("--muted"); ctx.textAlign = "right";
-      ctx.fillText(String(f), 30, y + FLOOR_H / 2);
+  const scene = new THREE.Scene();
+  scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.7); sun.position.set(-20, 60, 40); scene.add(sun);
+  const camera = new THREE.PerspectiveCamera(36, 1, 1, 600);
+  const target = new THREE.Vector3(-1, totalH * 0.47, 0);
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  view.appendChild(renderer.domElement);
+
+  // The building: slabs, floor numbers, a dark back wall
+  const back = new THREE.Mesh(new THREE.BoxGeometry(LEFT_W + rightEdge + 1, totalH, 0.3),
+    new THREE.MeshLambertMaterial({ color: 0x8a97a6, transparent: true, opacity: 0.35 }));
+  back.position.set((rightEdge - LEFT_W) / 2 - 0.3, totalH / 2, -DEPTH / 2);
+  scene.add(back);
+  const slabGeo = new THREE.BoxGeometry(LEFT_W + rightEdge + 1, 0.18, DEPTH);
+  for (let f = lo; f <= hi + 1; f++) {
+    const slab = new THREE.Mesh(slabGeo, new THREE.MeshLambertMaterial({ color: f === lobby ? 0x6c9a7a : 0xb9c3cf }));
+    slab.position.set((rightEdge - LEFT_W) / 2 - 0.3, yOf(f) - 0.09, 0);
+    scene.add(slab);
+    if (f <= hi) {
+      const num = sprite(String(f), "rgba(30,40,55,0.85)", "#fff", 1.6, 0.8);
+      num.position.set(-LEFT_W - 0.6, yOf(f) + 0.6, DEPTH / 2);
+      scene.add(num);
     }
-    // waiting passengers
-    const waiting = {};
+  }
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshLambertMaterial({ color: 0xcfd6de }));
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.2; scene.add(ground);
+
+  // Elevators: glass shaft, marks at the floors it serves, and a car
+  const cars = {};
+  ids.forEach((id, i) => {
+    const el = run.elevators[id];
+    const x = i * (SHAFT_W + SHAFT_GAP) + SHAFT_W / 2;
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(SHAFT_W, totalH, DEPTH),
+      new THREE.MeshLambertMaterial({ color: 0x9ec5ee, transparent: true, opacity: 0.12, depthWrite: false }));
+    shaft.position.set(x, totalH / 2, 0); scene.add(shaft);
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(shaft.geometry),
+      new THREE.LineBasicMaterial({ color: 0x4a6fa5 }));
+    edges.position.copy(shaft.position); scene.add(edges);
+    for (const f of el.floorsServed) {
+      const door = new THREE.Mesh(new THREE.BoxGeometry(SHAFT_W - 0.6, 0.25, 0.3),
+        new THREE.MeshLambertMaterial({ color: 0x4a5a6c }));
+      door.position.set(x, yOf(f) + 0.1, DEPTH / 2); scene.add(door);
+    }
+    const car = new THREE.Mesh(new THREE.BoxGeometry(SHAFT_W - 0.5, H * 0.88, DEPTH - 0.8),
+      new THREE.MeshLambertMaterial({ color: 0x2f7de1, transparent: true, opacity: 0.38, depthWrite: false }));
+    scene.add(car);
+    const frame = new THREE.LineSegments(new THREE.EdgesGeometry(car.geometry),
+      new THREE.LineBasicMaterial({ color: 0x174a99 }));
+    scene.add(frame);
+    cars[id] = { x, car, frame, label: null, labelText: "" };
+  });
+
+  // A pool of people, reused every frame
+  const bodyGeo = new THREE.CylinderGeometry(0.28, 0.34, 0.95, 12);
+  const headGeo = new THREE.SphereGeometry(0.27, 14, 12);
+  const mats = { up: new THREE.MeshLambertMaterial({ color: UP }), down: new THREE.MeshLambertMaterial({ color: DOWN }) };
+  const headMat = new THREE.MeshLambertMaterial({ color: 0xf1d3b3 });
+  const pool = [];
+  function figure() {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(bodyGeo, mats.up); body.position.y = 0.48;
+    const head = new THREE.Mesh(headGeo, headMat); head.position.y = 1.2;
+    const tag = new THREE.Sprite(labelMaterial("0", "#222", "#fff")); tag.scale.set(1.3, 0.65, 1);
+    tag.position.y = 1.95; tag.renderOrder = 10;
+    g.add(body, head, tag); scene.add(g);
+    return { g, body, tag };
+  }
+  let used = 0;
+  function person(x, y, z, dst, dir, scale, showTag) {
+    if (used === pool.length) pool.push(figure());
+    const f = pool[used++];
+    f.g.visible = true; f.g.position.set(x, y, z); f.g.scale.setScalar(scale);
+    f.body.material = dir > 0 ? mats.up : mats.down;
+    f.tag.visible = showTag;
+    if (showTag) f.tag.material = labelMaterial(String(dst), dir > 0 ? "#1d4ed8" : "#b45309", "#fff");
+  }
+
+  function resize() {
+    const w = view.clientWidth, h = view.clientHeight;
+    renderer.setSize(w, h);
+    camera.aspect = w / h;
+    // Far enough to see the whole building
+    const dist = (totalH / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.17 / Math.min(1, camera.aspect * 1.6);
+    camera.position.set(target.x - dist * 0.3, target.y + totalH * 0.08, dist * 0.95);
+    camera.lookAt(target);
+    camera.updateProjectionMatrix();
+  }
+
+  const dark = matchMedia("(prefers-color-scheme: dark)");
+  function draw(t) {
+    used = 0;
+    scene.background = new THREE.Color(dark.matches ? 0x222b35 : 0xdde6ef);
+
+    // People waiting at their floor
+    const perFloor = {};
     for (const p of Object.values(run.people)) {
       for (let i = 0; i < p.calls.length; i++) {
         const c = p.calls[i], next = p.calls[i + 1];
-        const stop = c.PICKUP !== undefined ? c.PICKUP : (next ? next.ASSIGN : Infinity);
-        if (t >= p.calls[0].ASSIGN && t >= c.ASSIGN && t < stop) { waiting[p.src] = (waiting[p.src] || 0) + 1; break; }
+        const until = c.PICKUP !== undefined ? c.PICKUP : (next ? next.ASSIGN : Infinity);
+        if (t >= c.ASSIGN && t < until) { (perFloor[p.src] = perFloor[p.src] || []).push(p); break; }
       }
     }
-    for (const [f, n] of Object.entries(waiting)) {
-      const y = yOf(+f) + FLOOR_H / 2;
-      ctx.fillStyle = css("--wait");
-      for (let i = 0; i < Math.min(n, 8); i++) {
-        ctx.beginPath(); ctx.arc(46 + i * 9, y, 3.5, 0, 7); ctx.fill();
+    for (const [f, list] of Object.entries(perFloor)) {
+      list.slice(0, 9).forEach((p, k) => {
+        person(-1.3 - k * 0.85, yOf(+f), DEPTH / 2 - 1.6 - (k % 2) * 0.9, p.dst, p.dst > p.src ? 1 : -1, 1, true);
+      });
+      if (list.length > 9) {
+        if (used === pool.length) pool.push(figure());
+        const f2 = pool[used++]; f2.g.visible = true; f2.g.position.set(-1.3 - 9 * 0.85, yOf(+f), DEPTH / 2 - 1.6);
+        f2.g.scale.setScalar(0.01); f2.tag.visible = true;
+        f2.tag.material = labelMaterial("+" + (list.length - 9), "#444", "#fff");
+        f2.g.scale.setScalar(1); f2.body.visible = false;
       }
-      if (n > 8) { ctx.fillStyle = css("--text"); ctx.textAlign = "left"; ctx.fillText("+" + (n - 8), 46 + 8 * 9, y); }
     }
-    // elevators
-    ids.forEach((id, i) => {
-      const el = run.elevators[id], x = LEFT + i * (SHAFT_W + GAP);
-      ctx.strokeStyle = css("--line"); ctx.strokeRect(x, TOP, SHAFT_W, height - TOP * 2);
-      ctx.fillStyle = css("--muted"); ctx.textAlign = "center";
-      for (const f of el.floorsServed) ctx.fillRect(x + 1, yOf(f) + FLOOR_H - 1, 5, 1);
-      let inside = 0;
+    for (const f of pool) f.body.visible = true;
+
+    // Elevators and the people inside
+    const lines = [];
+    ids.forEach(id => {
+      const el = run.elevators[id], c = cars[id];
+      const pos = elevatorAt(el, t);
+      const y = yOf(pos.floor);
+      c.car.position.set(c.x, y + H * 0.44 + 0.05, 0); c.frame.position.copy(c.car.position);
+      const inside = [];
       for (const p of Object.values(run.people)) {
-        for (const c of p.calls) {
-          if (c.elevator === id && c.PICKUP !== undefined && t >= c.PICKUP && t < c.DROPOFF) inside++;
+        for (const call of p.calls) {
+          if (call.elevator === id && call.PICKUP !== undefined && t >= call.PICKUP && t < call.DROPOFF) inside.push(p);
         }
       }
-      const y = yOf(elevatorFloor(el, t));
-      ctx.fillStyle = inside >= el.cfg.max_persons ? css("--car-full") : css("--car");
-      ctx.fillRect(x + 4, y + 2, SHAFT_W - 8, FLOOR_H - 3);
-      ctx.fillStyle = "#fff"; ctx.textAlign = "center";
-      ctx.fillText(id + "  " + inside + "/" + el.cfg.max_persons, x + SHAFT_W / 2, y + FLOOR_H / 2);
+      inside.forEach((p, k) => {
+        const col = k % 4, row = Math.floor(k / 4);
+        person(c.x - 1.35 + col * 0.9, y + 0.1, -1.7 + row * 0.8 + (col % 2) * 0.2, p.dst, p.dst > p.src ? 1 : -1, 0.8, false);
+      });
+      const full = inside.length >= el.cfg.max_persons;
+      c.car.material.color.setHex(full ? 0xd9534f : 0x2f7de1);
+      const text = id + "  " + inside.length + "/" + el.cfg.max_persons;
+      if (c.label) scene.remove(c.label);
+      c.label = sprite(text, full ? "#b91c1c" : "#1e3a8a", "#fff", 3.4, 1.7);
+      c.label.position.set(c.x, y + H + 0.5, 1.5); scene.add(c.label);
+      const moving = pos.heading !== null;
+      lines.push('<div><b>' + id + '</b><span>' + inside.length + ' inside · ' +
+        (moving ? 'moving to floor ' + pos.heading : 'stopped at floor ' + Math.round(pos.floor)) + '</span></div>');
     });
-    // numbers so far
+    for (let i = used; i < pool.length; i++) pool[i].g.visible = false;
+    status.innerHTML = lines.join("");
+
+    // Numbers so far
     let done = 0, wait = 0, total = 0;
     for (const p of Object.values(run.people)) {
       const last = p.calls[p.calls.length - 1], first = p.calls[0].ASSIGN;
-      if (last.DROPOFF !== undefined && last.DROPOFF <= t) {
-        done++; wait += last.PICKUP - first; total += last.DROPOFF - first;
-      }
+      if (last.DROPOFF !== undefined && last.DROPOFF <= t) { done++; wait += last.PICKUP - first; total += last.DROPOFF - first; }
     }
     const set = (k, v) => section.querySelector('[data-k="' + k + '"]').textContent = v;
     set("done", done);
     set("wait", done ? (wait / done).toFixed(1) : "-");
     set("total", done ? (total / done).toFixed(1) : "-");
+    renderer.render(scene, camera);
   }
-  return { section, draw };
+  return { section, draw, resize };
 }
 
 // --- page ---
@@ -220,6 +349,7 @@ function start() {
     end = Math.max(end, run.end);
     const p = makePanel(name, run, data.config);
     document.getElementById("panels").appendChild(p.section);
+    p.resize();
     panels.push(p);
   }
   const slider = document.getElementById("slider"), clock = document.getElementById("clock");
@@ -250,10 +380,13 @@ function start() {
     if (playing) requestAnimationFrame(tick);
   };
   slider.oninput = () => { t = +slider.value; render(); };
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+  window.addEventListener("resize", () => { panels.forEach(p => p.resize()); render(); });
   render();
 }
-start();
+try { start(); } catch (e) {
+  document.getElementById("error").textContent = "The 3D view could not start: " + e.message +
+    ". You can use flat.html instead.";
+}
 </script>
 </body>
 </html>

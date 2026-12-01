@@ -70,7 +70,7 @@ algorithm.allocate({"request_id": "R1", "time_s": 2.0, "src": 5, "dst": 6})
 | `simulator/passenger.py`, `simulator/elevator.py` | The simulated elevator and passengers |
 | `simulator/allocation.py` | The two allocation algorithms |
 | `simulator/simulation.py` | Runs the clock, sends requests, writes `output.csv` and `gui/data.js` |
-| `gui/index.html` | Replays both algorithms side by side in the browser |
+| `gui/index.html` | 3D replay of both algorithms side by side in the browser |
 | `tests/` | Unit tests |
 
 ## Running
@@ -85,7 +85,7 @@ python -m unittest discover tests
 
 The simulation prints a comparison table (passengers, repeated calls, average wait and total time) and writes `output.csv` for our method. It takes about 20 seconds.
 
-**GUI:** open `gui/index.html` in a browser (double click, no server needed). It replays the baseline and our method side by side on the same requests, with play/pause, speed and a time slider. Run the simulation again to refresh its data (`gui/data.js`).
+**GUI:** open `gui/index.html` in a browser (double click, no server needed). It shows a 3D building (three.js, MIT license, included in `gui/lib`) and replays the baseline and our method side by side on the same requests. People wait at their floor with their destination above their head. There are play/pause, speed and a time slider. `gui/flat.html` is a simpler 2D version. Run the simulation again to refresh its data (`gui/data.js`).
 
 (On Windows, use `py` if `python` is not found.)
 
