@@ -104,9 +104,10 @@ def parking_floor(mode, floors, lobby):
 class Simulation:
     def __init__(self, config, requests, algorithm,
                  door_dwell_s=settings.DOOR_DWELL_S, dt=0.1,
-                 parking=None, park_after_idle_s=settings.PARK_AFTER_IDLE_S):
+                 parking=None, park_after_idle_s=settings.PARK_AFTER_IDLE_S, sweep=False):
         """parking: {elevator_id: {period_name: "lobby" / "upper" / None}}.
-        None means settings.IDLE_PARKING. Use {} so that elevators always stay where they are."""
+        None means settings.IDLE_PARKING. Use {} so that elevators always stay where they are.
+        sweep: "Shabbat mode", every elevator goes up and down stopping at every floor, all the time."""
         check_config(config)
         check_requests(config, requests)
         self.algorithm = algorithm
@@ -117,8 +118,12 @@ class Simulation:
         self.lobby = config["building"].get("metadata", {}).get("lobby_floor", 0)
         self._idle_since = {}
         self._tick = 0
+        self.sweep = sweep
         self.elevators = {e["id"]: Elevator(e, door_dwell_s)
                           for e in config["building"]["elevators"]}
+        if sweep:
+            for e in self.elevators.values():
+                e.start_sweep()
         self.rows = []
         self.passengers = []     # every passenger object, including repeated calls
         self._refusals = {}      # original request_id -> number of repeated calls
@@ -157,6 +162,8 @@ class Simulation:
     # --- the clock ---
 
     def _all_idle(self):
+        if self.sweep:       # the elevators never stop moving: we are done when nobody is left
+            return not any(e.waiting or e.onboard or e._transfer for e in self.elevators.values())
         return all(e.is_idle() for e in self.elevators.values())
 
     def _advance_to(self, target):
@@ -176,6 +183,8 @@ class Simulation:
     def _park_idle_elevators(self):
         """An elevator with nothing to do for a few seconds drives to its waiting floor.
         A new request makes it go there instead (see Elevator.add_request)."""
+        if self.sweep:
+            return
         for e in self.elevators.values():
             policy = self.parking.get(e.id)
             if not policy:

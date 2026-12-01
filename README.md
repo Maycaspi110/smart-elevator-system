@@ -64,6 +64,7 @@ algorithm.allocate({"request_id": "R1", "time_s": 2.0, "src": 5, "dst": 6})
 | `docs/allocation-method.md` | The allocation method |
 | `docs/testing-strategy.md` | How we test, and the experiments we ran |
 | `docs/results.md` | Short summary of the results |
+| `docs/experiments.md` | Our method against five other rules, in three buildings (generated) |
 | `config/example.config.json` | Example building and elevators |
 | `simulator/generator.py` | Creates `requests.csv` |
 | `simulator/settings.py` | Our additions that are not in the contract (example values) |
@@ -74,6 +75,8 @@ algorithm.allocate({"request_id": "R1", "time_s": 2.0, "src": 5, "dst": 6})
 | `simulator/simulation.py` | Runs the clock, sends requests, writes `output.csv` and `gui/data.js` |
 | `simulator/metrics.py` | Computes the metrics from an `output.csv` file alone |
 | `simulator/compare_seeds.py` | Compares the algorithms on several seeds |
+| `simulator/baselines.py` | Simple rules to compare with (round robin, least loaded, random, Shabbat elevator) |
+| `simulator/experiments.py` | Compares all the rules in three buildings: writes `docs/experiments.md` |
 | `simulator/esp_link.py` | PC side of the ESP32 link: asks the board for each decision |
 | `esp32/` | What runs on the ESP32 (server, brain, demo) and how to use it: see `esp32/README.md` |
 | `gui/index.html` | 3D replay of both algorithms side by side in the browser |
@@ -88,6 +91,7 @@ python simulator/generator.py     # creates requests.csv
 python simulator/simulation.py    # runs both algorithms on the same requests, writes output.csv
 python simulator/metrics.py       # metrics from output.csv alone
 python simulator/compare_seeds.py # several seeds, parking on and off (about 3 minutes)
+python simulator/experiments.py   # all the rules, three buildings (about 15 minutes)
 python esp32/server.py            # a pretend ESP32 (in another terminal)...
 python simulator/simulation.py --esp 127.0.0.1:8266   # ...and the simulation asking it
 python -m unittest discover tests
@@ -135,6 +139,18 @@ The same algorithm running on an ESP32 with MicroPython (in the free Wokwi onlin
 ![The algorithm running on an ESP32 with MicroPython in the Wokwi simulator](docs/images/wokwi-esp32-run.png)
 
 ## Results so far (full summary: [docs/results.md](docs/results.md))
+Average total time (seconds) of five other rules against ours, in three buildings (3 seeds). Ours is the fastest in all of them:
+
+| Rule | Example building | Two identical elevators | One fast, one slow |
+|---|---|---|---|
+| **Lowest added time (ours)** | **71.9** | **70.1** | **65.6** |
+| Nearest elevator (baseline) | 101.6 | 82.8 | 97.1 |
+| Least loaded | 80.2 | 85.6 | 93.3 |
+| Round robin | 123.1 | 88.0 | 103.1 |
+| Random | 125.4 | 92.1 | 107.8 |
+| Shabbat elevator | 490.5 | 520.7 | 463.6 |
+
+The table below is the baseline against ours with idle parking, over 4 seeds in the example building:
 Average over 4 seeds (about 260 requests each), the example building with 2 elevators:
 
 | Algorithm | Idle parking | Avg wait (s) | Avg total time (s) | Repeated calls |

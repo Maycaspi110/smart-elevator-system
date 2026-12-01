@@ -15,7 +15,7 @@
 | Contract checks | The rules the JSON schema cannot check (section 13 of the contract) are checked in code, and each one has a test | `check_config`, `check_requests` in `simulation.py` |
 | Experiments | The same requests run through different methods and settings, to compare numbers (not pass or fail) | section "Experiments" below |
 
-Run all tests: `python -m unittest discover tests` (currently 99, all passing).
+Run all tests: `python -m unittest discover tests` (currently 111, all passing).
 
 ## Test inventory
 
@@ -27,6 +27,7 @@ Run all tests: `python -m unittest discover tests` (currently 99, all passing).
 | `test_allocation.py` | 25 | Both algorithms: contract format of the response, only elevators that stop at both floors, no suitable elevator, `src == dst`, equal cost picks the smallest id, unknown elevator. Baseline: nearest, skips an elevator expected to be full. Ours: the example from `allocation-method.md`, no delay when nobody is affected, an elevator moving away, a full elevator, all full, short hop vs. grouping. Model: waiting to inside, dropoff, refused passenger, direction from the queue, older reports ignored |
 | `test_metrics.py` | 13 | The metrics computed from `output.csv`: the contract example, a repeated call counted as one passenger, ids without our suffix convention, a passenger who never arrived, passengers per elevator, an empty file, the file checker (DROPOFF before PICKUP, missing ASSIGN, wrong floor...), and agreement with the simulator's own numbers, also through the csv file |
 | `test_esp.py` | 9 | The ESP32 brain (config, request, contract response, errors returned and not raised), and over a real network connection to a pretend ESP32: request and response, errors, unchanged states not sent again, garbage input, and **a full simulation that gives exactly the same rows as on the PC** |
+| `test_baselines.py` | 12 | The comparison rules (round robin takes turns, least loaded balances, random is the same every run, all answer in the contract format) and the "Shabbat elevator": it stops at every floor up and down, also when it starts at the top, a passenger gets a ride in the right direction, and the allocator picks the elevator that gets there first |
 | `test_simulation.py` | 28 | The contract example end to end, three rows per request, sorted rows, same seed gives the same rows, a full elevator makes a new call with a new id, time measured from the first call, pickup before dropoff, two elevators with different floors, output and GUI file formats, invalid requests, every config rule, idle parking by time of day |
 
 ## Edge cases we test on purpose
@@ -104,7 +105,21 @@ E1 is at floor 3 going up with two passengers to floor 20. E2 is idle at floor 1
 
 If E2 is far away (floor 55), a passenger going 5 to 20 is given to E1, because it shares E1's last stop and adds only one stop. Both cases are tests in `test_allocation.py`.
 
-### 7. Does the ESP32 give the same answers as the PC?
+### 7. Is our method really the best? More rules, and different buildings
+We compared it with five other ways to choose an elevator, in three buildings, on 3 seeds (`python simulator/experiments.py`, full tables in [experiments.md](experiments.md)). The other rules are: **round robin** (the elevators in turn), **least loaded** (the one with the fewest passengers), **random**, and a **Shabbat elevator** (the elevators ignore the requests, and go up and down stopping at every floor). Average total time in seconds, idle parking off:
+
+| Rule | Example building | Two identical elevators | One fast, one slow |
+|---|---|---|---|
+| **Lowest added time (ours)** | **71.9** | **70.1** | **65.6** |
+| Nearest elevator (baseline) | 101.6 | 82.8 | 97.1 |
+| Least loaded | 80.2 | 85.6 | 93.3 |
+| Round robin | 123.1 | 88.0 | 103.1 |
+| Random | 125.4 | 92.1 | 107.8 |
+| Shabbat elevator | 490.5 | 520.7 | 463.6 |
+
+Ours is the fastest in all three buildings: 10%, 15% and 30% faster than the best of the other rules. The gap is largest with one fast and one slow elevator, because our method knows each elevator's speed (it estimates the time with that elevator's own motion), while the simple rules treat them as equal. The Shabbat elevator is 5 to 8 times slower, because a passenger waits for the elevator to come around, and it fills up on the way (many repeated calls).
+
+### 8. Does the ESP32 give the same answers as the PC?
 We ran the whole simulation twice, once with the algorithm on the PC and once asking a pretend ESP32 over a real network connection (the same server code the board runs). The output rows are **identical**: 232 requests answered, same result. This is also a test (`test_esp.py`).
 
 ### Problems that testing found

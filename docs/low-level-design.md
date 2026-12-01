@@ -69,6 +69,11 @@ Other functions: `parking_floor`, `period_at`, `save_gui_data` (writes `gui/data
 - Passenger weights and boarding speeds are drawn from `seed + 1`, so every algorithm gets the same passengers.
 - A passenger who cannot get in calls again with a new id (`R7.1`, `R7.2`...), once the doors have closed. The old id keeps only its `ASSIGN` row. Times are measured from the first call.
 
+## baselines.py and experiments.py
+`baselines.py`: `RoundRobin`, `LeastLoaded`, `RandomChoice` and `ShabbatAllocator`, with the same `update_state` and `allocate` as the other algorithms (PC only, not for the ESP32). `experiments.py` runs all the rules in three buildings and writes `docs/experiments.md`.
+
+**Shabbat mode:** `Elevator.start_sweep()` makes an elevator ignore what its passengers need and go up and down, stopping at every floor. `Simulation(..., sweep=True)` uses it for every elevator. A passenger gets in only when the elevator is going in their direction. `ShabbatAllocator` names the elevator that will reach the passenger's floor first and then pass the destination.
+
 ## metrics.py
 Reads an `output.csv` and computes the metrics without running the simulation: `load_output(path)`, `check_rows(rows)` (finds a DROPOFF before a PICKUP, a missing ASSIGN, a row on the wrong floor...), `compute_metrics(rows)`.
 It reports two views: by request id (the contract's definition, `total = DROPOFF - ASSIGN`) and by passenger, measured from the first call. A repeated call (`R7`, `R7.1`) is linked by the id convention of our simulator. Ids that do not follow it are treated as separate passengers.

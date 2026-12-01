@@ -2,7 +2,7 @@
 import math
 
 from motion import braking_start_time, distance_covered, travel_time
-from route_planner import IDLE, RoutePlanner, trip_direction
+from route_planner import DOWN, IDLE, UP, RoutePlanner, trip_direction
 
 EPSILON = 1e-9
 
@@ -43,6 +43,7 @@ class Elevator:
         self.onboard = []
         self.load_kg = 0.0
         self.parking = False        # driving to a waiting floor, with no passengers
+        self.sweep = False          # "Shabbat mode": stops at every floor, up and down, all the time
 
         self._start_floor = self.current_floor
         self._elapsed = 0.0         # time since departure
@@ -90,8 +91,46 @@ class Elevator:
     def is_overloaded(self):
         return self.load_kg > self.max_weight_kg
 
+    def start_sweep(self):
+        """Shabbat mode: ignore what passengers need, and go up and down stopping at every floor."""
+        self.sweep = True
+        if self.direction == IDLE:
+            self.direction = UP
+        if self.target is None and self.door_state == self.CLOSED:
+            self._start_next()
+
+    def _sweep_floors(self):
+        return sorted(self.floors)
+
+    def _sweep_queue(self):
+        """The next stops of the sweep: every floor, up to the end, then back."""
+        floors = self._sweep_floors()
+        floor = self.target if self.target is not None else self.current_floor
+        direction = self.direction if self.direction != IDLE else UP
+        stops = [floor]
+        for _ in range(2 * len(floors) - 1):
+            i = floors.index(floor)
+            if (direction == UP and i == len(floors) - 1) or (direction == DOWN and i == 0):
+                direction = -direction
+            floor = floors[i + direction]
+            stops.append(floor)
+        return stops
+
+    def _sweep_next(self):
+        floors = self._sweep_floors()
+        i = floors.index(self.current_floor)
+        direction = self.direction if self.direction != IDLE else UP
+        if (direction == UP and i == len(floors) - 1) or (direction == DOWN and i == 0):
+            direction = -direction
+        self.direction = direction
+        self._start_floor = self.current_floor
+        self._elapsed = 0.0
+        self.target = floors[i + direction]
+
     def queue(self):
         """The stops in the order the elevator plans to make them."""
+        if self.sweep:
+            return self._sweep_queue()
         floor = self.current_floor
         if self.target is not None:
             floor = self._first_stoppable_floor()
@@ -115,7 +154,8 @@ class Elevator:
         self.waiting.append(passenger)
 
         if self.target is not None:
-            self._retarget()
+            if not self.sweep:      # a sweeping elevator does not change its route
+                self._retarget()
         elif self.door_state == self.CLOSED:
             self._start_next()
         elif (self.door_state == self.CLOSING
@@ -197,6 +237,9 @@ class Elevator:
             self.target = self._first_stoppable_floor()
 
     def _start_next(self):
+        if self.sweep:
+            self._sweep_next()
+            return
         stops = self.queue()
         if not stops:
             self.direction = IDLE
@@ -253,7 +296,14 @@ class Elevator:
 
     def _eligible(self):
         """Passengers on this floor who can get in now."""
-        self._update_direction()
+        if self.sweep:
+            floors = self._sweep_floors()
+            if self.current_floor == floors[-1]:      # at the end of the sweep the only way is back
+                self.direction = DOWN
+            elif self.current_floor == floors[0]:
+                self.direction = UP
+        else:
+            self._update_direction()
         return [p for p in self.waiting
                 if p.src == self.current_floor
                 and trip_direction(p.src, p.dst) == self.direction]

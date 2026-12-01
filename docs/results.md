@@ -28,6 +28,20 @@ Our method is about **28% faster** in total time and about 31% faster in waiting
 4. **Idle parking did not help.** We tried the lobby in the morning and the upper half in the evening. The difference was under one second, probably because the elevators are almost never idle during the peaks. We kept it as a realistic behavior.
 5. **Testing the ESP32 path found two real bugs** in how the algorithm follows the elevators (see the end of the experiments section in [testing-strategy.md](testing-strategy.md)). Both are fixed, and the numbers above were measured after the fixes.
 
+## Our method against other rules
+We also compared it with round robin, least loaded, random, and a "Shabbat elevator" (stops at every floor, up and down, ignoring requests), in three buildings (3 seeds). Average total time in seconds:
+
+| Rule | Example building | Two identical elevators | One fast, one slow |
+|---|---|---|---|
+| **Lowest added time (ours)** | **71.9** | **70.1** | **65.6** |
+| Nearest elevator (baseline) | 101.6 | 82.8 | 97.1 |
+| Least loaded | 80.2 | 85.6 | 93.3 |
+| Round robin | 123.1 | 88.0 | 103.1 |
+| Random | 125.4 | 92.1 | 107.8 |
+| Shabbat elevator | 490.5 | 520.7 | 463.6 |
+
+Ours is the fastest in all three. The gap is the largest (30%) when one elevator is fast and the other slow, because our method uses each elevator's own speed in its estimate. More: [experiments.md](experiments.md).
+
 All the experiments, with numbers, are in [testing-strategy.md](testing-strategy.md).
 
 ## Limits
