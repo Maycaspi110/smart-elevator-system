@@ -27,7 +27,8 @@ Assumptions
 The system chooses the elevator, not the passenger.
 An assignment is final. An elevator that arrives full is an exception, and the passenger is then assigned again.
 If an elevator is expected to be full, the system assigns a different elevator in advance.
-An elevator with no requests stays where it is.
+An elevator with no requests stays where it is, unless idle parking is defined for it in settings.py.
+With idle parking, an elevator whose doors have been closed for 5 seconds with no passengers drives to a waiting floor that depends on the time of day (for example the lobby in the morning, and the middle of the upper half in the evening). As soon as a request is assigned to it, it goes to the request instead. The algorithm does not control this, because the contract has no message that moves an elevator without a request. It is a behavior of the elevator, the same for every allocation algorithm.
 Measurement and Load
 We follow the shared class contract: a repeated request gets a new request_id.
 The simulator internally keeps the link to the original request, and measures the time from that first call until arrival at the destination.

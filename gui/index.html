@@ -93,10 +93,11 @@ function floorsOf(f) {
 }
 
 // --- turn the output rows into something drawable ---
-function buildRun(rows, config) {
+function buildRun(rows, config, tracks) {
   const elevators = {};
   for (const e of config.building.elevators) {
-    elevators[e.id] = { cfg: e, stops: [], floorsServed: floorsOf(e.floors) };
+    // track: [time, position] samples written by the simulator (includes parking trips)
+    elevators[e.id] = { cfg: e, stops: [], floorsServed: floorsOf(e.floors), track: tracks ? tracks[e.id] : null };
   }
   // A refused call keeps only an ASSIGN row; its repeat has an id like "R7.1"
   const people = {};
@@ -124,6 +125,17 @@ function buildRun(rows, config) {
 
 // Where the elevator is at time t (a fractional floor), and where it is heading
 function elevatorAt(el, t) {
+  if (el.track && el.track.length) {
+    const tr = el.track;
+    let lo = 0, hi = tr.length - 1;                 // last sample at or before t
+    if (t < tr[0][0]) return { floor: tr[0][1], heading: null };
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (tr[mid][0] <= t) lo = mid; else hi = mid - 1; }
+    if (lo === tr.length - 1) return { floor: tr[lo][1], heading: null };
+    const a = tr[lo], b = tr[lo + 1];
+    if (a[1] === b[1]) return { floor: a[1], heading: null };
+    const f = (t - a[0]) / (b[0] - a[0]);
+    return { floor: a[1] + (b[1] - a[1]) * f, heading: b[1] > a[1] ? "up" : "down" };
+  }
   const c = el.cfg; let floor = c.initial_floor;
   for (const s of el.stops) {
     const d = s.floor - floor;
@@ -324,7 +336,9 @@ function makePanel(name, run, config) {
                                        full ? "#b91c1c" : "#1e3a8a", "#fff");
       c.label.position.set(c.x, y + H + 0.6, 1.5);
       lines.push('<div class="elev"><b>' + id + '</b> · ' + inside.length + '/' + el.cfg.max_persons + ' inside · ' +
-        (pos.heading !== null ? 'moving to floor ' + pos.heading : 'stopped at floor ' + Math.round(pos.floor)) + '</div>');
+        (pos.heading === "up" || pos.heading === "down" ? 'moving ' + pos.heading
+          : pos.heading !== null ? 'moving to floor ' + pos.heading
+          : 'waiting at floor ' + Math.round(pos.floor)) + '</div>');
     });
     for (let i = used; i < pool.length; i++) pool[i].g.visible = false;
     status.innerHTML = lines.join("");
@@ -355,7 +369,7 @@ function start() {
   const panels = [];
   let end = 0;
   for (const name of Object.keys(data.runs)) {
-    const run = buildRun(data.runs[name], data.config);
+    const run = buildRun(data.runs[name], data.config, data.tracks ? data.tracks[name] : null);
     end = Math.max(end, run.end);
     const p = makePanel(name, run, data.config);
     document.getElementById("panels").appendChild(p.section);

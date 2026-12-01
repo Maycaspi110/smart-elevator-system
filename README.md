@@ -113,8 +113,23 @@ The contract is not changed. Everything the class did not define, and we need, i
 | `PASSENGER_WEIGHT_KG` | Passenger weight, random (mean, std, min). Simulates the load sensor |
 | `GROUP_ARRIVALS` | Some arrivals are groups (2-4 people) with the same source and destination |
 | `TRAFFIC_PERIODS` | Traffic over time: morning peak (up from the lobby), regular, evening peak (down to the lobby), with arrivals per minute |
+| `PARK_AFTER_IDLE_S` | An idle elevator (doors closed, nothing to do) waits this long, then drives to its waiting floor |
+| `IDLE_PARKING` | Per elevator and per traffic period: `"lobby"`, `"upper"` (middle of the upper half of its floors) or `None` (stays). Now: E1 goes to the lobby in the morning and up in the evening, E2 stays |
 
+Idle parking is a behavior of the elevator, not of the algorithm (the contract has no message that moves an elevator without a request), so it is the same for both algorithms.
 The algorithm never sees these settings, except `DOOR_DWELL_S`, which it uses as an estimate (default 3 s).
+
+## Results so far
+Average over 4 seeds (about 260 requests each), the example building with 2 elevators:
+
+| Algorithm | Idle parking | Avg wait (s) | Avg total time (s) | Repeated calls |
+|---|---|---|---|---|
+| Nearest (baseline) | off | 64.0 | 105.5 | 3.5 |
+| Lowest added time (ours) | off | 42.1 | 73.2 | 0 |
+| Nearest (baseline) | on | 63.5 | 104.6 | 3.8 |
+| Lowest added time (ours) | on | 42.4 | 73.9 | 0 |
+
+Our method is about 30% faster in total time, on every seed we ran. Idle parking made almost no difference here (under 1 second either way), probably because the elevators are rarely idle during the peaks. These are early numbers: one building and one traffic pattern.
 
 ## Design decisions
 - Python, written to also run on the ESP32 with MicroPython.

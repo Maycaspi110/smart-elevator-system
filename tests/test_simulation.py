@@ -11,7 +11,7 @@ from allocation import LowestAddedTime, NearestElevator
 import json
 
 from simulation import (OUTPUT_COLUMNS, Simulation, check_config, load_requests,
-                        save_gui_data, save_output)
+                        parking_floor, period_at, save_gui_data, save_output)
 
 E1 = {"id": "E1", "floors": {"min": -2, "max": 20}, "initial_floor": 0,
       "max_weight_kg": 1000, "max_persons": 13, "door_open_s": 2.0,
@@ -144,6 +144,74 @@ class TestSimulation(unittest.TestCase):
     def test_request_with_same_floors_is_rejected(self):
         with self.assertRaises(ValueError):
             Simulation(config(E1), [req("R1", 1, 3, 3)], LowestAddedTime(config(E1)))
+
+
+class TestParking(unittest.TestCase):
+    MORNING = {"E1": {"morning_peak": "lobby", "regular": None, "evening_peak": "upper"}}
+
+    def sim(self, requests, parking, cfg=None):
+        cfg = cfg or config(E1)
+        sim = Simulation(cfg, requests, LowestAddedTime(cfg), door_dwell_s=0.0,
+                         parking=parking, park_after_idle_s=5)
+        sim.run()
+        return sim
+
+    def test_parking_floor_choices(self):
+        floors = range(-2, 21)
+        self.assertEqual(parking_floor("lobby", floors, 0), 0)
+        self.assertEqual(parking_floor("upper", floors, 0), 15)   # middle of the upper half
+        self.assertIsNone(parking_floor(None, floors, 0))
+        self.assertIsNone(parking_floor("lobby", [5, 6], 0))      # no lobby among its floors
+
+    def test_period_by_time(self):
+        self.assertEqual(period_at(10), "morning_peak")
+        self.assertEqual(period_at(1500), "regular")
+        self.assertEqual(period_at(3000), "evening_peak")
+        self.assertIsNone(period_at(99999))
+
+    def test_goes_down_to_the_lobby_in_the_morning(self):
+        sim = self.sim([req("R1", 3.10, 5, 12)], self.MORNING)
+        sim._advance_to(sim.time + 6)       # run() ends when all are idle; give it 5 idle seconds
+        e = sim.elevators["E1"]
+        self.assertTrue(e.parking)
+        self.assertEqual(e.target, 0)
+
+    def test_goes_up_in_the_evening(self):
+        sim = self.sim([req("R1", 2500, 5, 0)], self.MORNING)
+        sim._advance_to(sim.time + 6)
+        e = sim.elevators["E1"]
+        self.assertTrue(e.parking)
+        self.assertEqual(e.target, 15)
+
+    def test_stays_in_the_regular_period_and_without_a_policy(self):
+        for parking in (self.MORNING, {}):
+            sim = self.sim([req("R1", 1500, 5, 12)], parking)
+            sim._advance_to(sim.time + 30)
+            self.assertFalse(sim.elevators["E1"].parking)
+            self.assertEqual(sim.elevators["E1"].current_floor, 12)
+
+    def test_waits_before_leaving(self):
+        # It is idle for less than 5 seconds when the run ends, so it has not left yet
+        sim = Simulation(config(E1), [req("R1", 3.10, 5, 12)], LowestAddedTime(config(E1)),
+                         door_dwell_s=0.0, parking=self.MORNING, park_after_idle_s=5)
+        sim.run()
+        # run() stops as soon as it is idle: the policy needs 5 s of idleness first
+        self.assertEqual(sim.elevators["E1"].current_floor, 12)
+        sim._advance_to(sim.time + 6)
+        self.assertTrue(sim.elevators["E1"].parking)
+
+    def test_a_request_while_driving_to_the_lobby_is_served(self):
+        sim = self.sim([req("R1", 3.10, 5, 12), req("R2", 45, 8, 10)], self.MORNING)   # at 45 s it is driving down
+        self.assertEqual(sim.summary()["passengers"], 2)
+        self.assertEqual(len([r for r in sim.rows if r["event"] == "DROPOFF"]), 2)
+
+    def test_tracks_are_recorded_for_the_gui(self):
+        sim = self.sim([req("R1", 3.10, 0, 7)], {})
+        track = sim.tracks["E1"]
+        self.assertEqual(track[0], [0.0, 0.0])
+        self.assertEqual(max(pos for _, pos in track), 7.0)
+        times = [t for t, _ in track]
+        self.assertEqual(times, sorted(times))
 
 
 class TestConfigChecks(unittest.TestCase):

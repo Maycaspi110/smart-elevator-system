@@ -3,6 +3,20 @@
 DURATION_S = 3600      # new requests are created during this time (seconds)
 DOOR_DWELL_S = 3.0     # door closes after this many seconds with no one passing
 
+# An idle elevator (doors closed, nothing to do) waits this long, then drives to its waiting floor.
+# A new request makes it go to the request instead.
+PARK_AFTER_IDLE_S = 5
+
+# Where an idle elevator waits, per elevator id and traffic period name:
+#   "lobby" - the lobby floor
+#   "upper" - the middle of the upper half of the floors the elevator serves
+#   None    - stays where it is (also for elevators that are not listed)
+# The algorithm cannot move an elevator (the contract has no such message), so this is
+# a behavior of the elevator itself, the same for every allocation algorithm.
+IDLE_PARKING = {
+    "E1": {"morning_peak": "lobby", "regular": None, "evening_peak": "upper"},
+}
+
 # Used to simulate the load sensor
 PASSENGER_WEIGHT_KG = {"mean": 70, "std": 15, "min": 20}
 

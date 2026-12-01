@@ -27,7 +27,9 @@ Files are in `simulator/`. Data passed between components follows [CONTRACT.md](
 | `step(dt)` | Advances `dt` seconds. Returns events `(time, "PICKUP" / "DROPOFF" / "FULL", passenger, floor)` |
 | `state()` | Returns an `ElevatorState` dict |
 | `queue()` | The planned stops, in LOOK order |
-| `is_idle()`, `is_overloaded()` | Status checks |
+| `is_idle()`, `is_overloaded()` | Status checks. Driving to a waiting floor counts as idle |
+| `go_park(floor)` | An idle elevator drives to a waiting floor with the doors closed. A new request makes it go there instead, stopping at the first floor it can if the request is behind it |
+| `position()` | Exact position in floors (a fraction while moving), for the GUI |
 
 ## allocation.py
 Both algorithms have the same two operations, so they can be swapped. Both take the contract's config dict in the constructor.
@@ -55,13 +57,14 @@ Known simplifications of the estimate: an elevator is treated as starting from r
 If every suitable elevator is expected to be full, the cost also includes the time until the elevator finishes its route.
 
 ## simulation.py
-`Simulation(config, requests, algorithm, door_dwell_s, dt=0.1)`
+`Simulation(config, requests, algorithm, door_dwell_s, dt=0.1, parking=None, park_after_idle_s=5)`
+`parking` is `{elevator_id: {period_name: "lobby" / "upper" / None}}` (default: `settings.IDLE_PARKING`; `{}` means every elevator stays where it is). Idle elevators drive to their waiting floor after `park_after_idle_s` seconds.
 | Method | Purpose |
 |---|---|
 | `run()` | Advances time in steps of `dt`, reports every elevator's state to the algorithm, sends each request when its time arrives, and returns the `output.csv` rows |
 | `summary()` | Number of passengers, repeated calls, average wait, average total time, maximum total time |
 
-Other functions: `save_gui_data` (writes `gui/data.js` for the GUI), `check_config`, `check_requests` (the contract's section 13 rules), `load_requests`, `save_output`.
+Other functions: `parking_floor`, `period_at`, `save_gui_data` (writes `gui/data.js` for the GUI, with the elevators' positions over time), `check_config`, `check_requests` (the contract's section 13 rules), `load_requests`, `save_output`.
 
 - Passenger weights and boarding speeds are drawn from `seed + 1`, so every algorithm gets the same passengers.
 - A passenger who cannot get in calls again with a new id (`R7.1`, `R7.2`...), once the doors have closed. The old id keeps only its `ASSIGN` row. Times are measured from the first call.

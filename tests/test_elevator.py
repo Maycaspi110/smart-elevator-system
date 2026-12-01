@@ -73,5 +73,57 @@ class TestElevator(unittest.TestCase):
         self.assertEqual(elevator.load_kg, 0)
 
 
+class TestParking(unittest.TestCase):
+    """An idle elevator drives to a waiting floor, with the doors closed."""
+
+    def test_drives_to_the_waiting_floor_and_stays_closed(self):
+        e = Elevator(E1, 3)
+        e.current_floor = e._start_floor = 10
+        self.assertTrue(e.go_park(0))
+        self.assertTrue(e.is_idle())               # driving to a waiting floor counts as idle
+        events = e.step(100)
+        self.assertEqual((e.current_floor, e.door_state, events), (0, e.CLOSED, []))
+        self.assertFalse(e.parking)
+        self.assertEqual(e.position(), 0.0)
+
+    def test_not_when_it_has_work_or_is_already_there(self):
+        e = Elevator(E1, 3)
+        self.assertFalse(e.go_park(0))             # already at floor 0
+        e.add_request(Passenger("R1", 0, 5, 9))
+        self.assertFalse(e.go_park(0))             # it has a passenger to fetch
+        self.assertFalse(Elevator(E1, 3).go_park(99))   # not one of its floors
+
+    def test_a_call_on_the_way_is_served(self):
+        e = Elevator(E1, 3)
+        e.go_park(20)
+        e.step(10)
+        p = Passenger("R1", 10, 8, 12)
+        e.add_request(p)
+        events = e.step(200)
+        self.assertEqual(p.pickup_time_s is not None and p.dropoff_time_s is not None, True)
+        self.assertEqual([x[1] for x in events], ["PICKUP", "DROPOFF"] if events[0][1] == "PICKUP" else ["DROPOFF", "PICKUP"])
+        self.assertEqual((p.dropoff_time_s > p.pickup_time_s, e.current_floor), (True, 12))
+
+    def test_a_call_behind_it_is_served_after_it_can_stop(self):
+        """It cannot turn around in mid-trip, so it stops further on and comes back."""
+        e = Elevator(E1, 3)
+        e.go_park(20)
+        e.step(10)                                  # already well above floor 3
+        p = Passenger("R1", 10, 3, 1)
+        e.add_request(p)
+        self.assertTrue(e.target > 3)               # still going up first
+        e.step(300)
+        self.assertGreater(p.pickup_time_s, 10)
+        self.assertGreater(p.dropoff_time_s, p.pickup_time_s)
+        self.assertEqual((e.current_floor, e.is_idle()), (1, True))
+
+    def test_position_is_fractional_while_moving(self):
+        e = Elevator(E1, 3)
+        e.go_park(10)
+        e.step(5)
+        self.assertTrue(0 < e.position() < 10)
+        self.assertEqual(e.current_floor, int(e.position()))
+
+
 if __name__ == "__main__":
     unittest.main()

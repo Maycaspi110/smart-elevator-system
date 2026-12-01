@@ -70,31 +70,63 @@ def save_output(rows, path):
             writer.writerow({**row, "time_s": f"{row['time_s']:.2f}"})
 
 
-def save_gui_data(config, runs, path):
-    """Writes what the GUI page needs: the config and the output rows of each algorithm.
+def save_gui_data(config, runs, path, tracks=None):
+    """Writes what the GUI page needs: the config, the output rows of each algorithm,
+    and (for the 3D view) where each elevator was over time.
 
     A .js file, not .json, so the page also works when opened straight from the disk.
     """
-    data = {"config": config, "runs": runs}
+    data = {"config": config, "runs": runs, "tracks": tracks or {}}
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8") as file:
         file.write("window.SIM_DATA = " + json.dumps(data) + ";\n")
 
 
+def period_at(time_s):
+    """Name of the traffic period (from settings.py) at this time, or None."""
+    for period in settings.TRAFFIC_PERIODS:
+        if period["start_s"] <= time_s < period["end_s"]:
+            return period["name"]
+    return None
+
+
+def parking_floor(mode, floors, lobby):
+    """Where an idle elevator waits. mode: "lobby", "upper" or None (stay where it is)."""
+    floors = sorted(floors)
+    if mode == "lobby":
+        return lobby if lobby in floors else None
+    if mode == "upper":
+        upper = floors[len(floors) // 2:]      # the upper half of its floors
+        return upper[len(upper) // 2]          # the middle of it
+    return None
+
+
 class Simulation:
     def __init__(self, config, requests, algorithm,
-                 door_dwell_s=settings.DOOR_DWELL_S, dt=0.1):
+                 door_dwell_s=settings.DOOR_DWELL_S, dt=0.1,
+                 parking=None, park_after_idle_s=settings.PARK_AFTER_IDLE_S):
+        """parking: {elevator_id: {period_name: "lobby" / "upper" / None}}.
+        None means settings.IDLE_PARKING. Use {} so that elevators always stay where they are."""
         check_config(config)
         check_requests(config, requests)
         self.algorithm = algorithm
         self.dt = dt
         self.time = 0.0
+        self.parking = settings.IDLE_PARKING if parking is None else parking
+        self.park_after_idle_s = park_after_idle_s
+        self.lobby = config["building"].get("metadata", {}).get("lobby_floor", 0)
+        self._idle_since = {}
+        self._tick = 0
         self.elevators = {e["id"]: Elevator(e, door_dwell_s)
                           for e in config["building"]["elevators"]}
         self.rows = []
         self.passengers = []     # every passenger object, including repeated calls
         self._refusals = {}      # original request_id -> number of repeated calls
         self._refused = []       # (passenger, elevator) refused, calling again after the doors close
+        # For the GUI: [time, position] samples of every elevator (it holds between samples that are equal)
+        self.tracks = {i: [[0.0, float(e.current_floor)]] for i, e in self.elevators.items()}
+        self._last_pos = {i: float(e.current_floor) for i, e in self.elevators.items()}
+        self._was_moving = {i: False for i in self.elevators}
 
         # Weights and boarding speeds come from the seed only, so every algorithm
         # gets exactly the same passengers.
@@ -134,9 +166,43 @@ class Simulation:
             for e in self.elevators.values():
                 events += e.step(step)
             self.time += step
+            self._tick += 1
             self._report_states()
             self._handle(events)
             self._repeat_calls()
+            self._park_idle_elevators()
+            self._record_tracks(step)
+
+    def _park_idle_elevators(self):
+        """An elevator with nothing to do for a few seconds drives to its waiting floor.
+        A new request makes it go there instead (see Elevator.add_request)."""
+        for e in self.elevators.values():
+            policy = self.parking.get(e.id)
+            if not policy:
+                continue
+            if not e.is_idle() or e.parking:
+                self._idle_since[e.id] = None
+                continue
+            if self._idle_since.get(e.id) is None:
+                self._idle_since[e.id] = self.time
+            elif self.time - self._idle_since[e.id] >= self.park_after_idle_s:
+                floor = parking_floor(policy.get(period_at(self.time)), e.floors, self.lobby)
+                if floor is not None:
+                    e.go_park(floor)
+
+    def _record_tracks(self, step):
+        for i, e in self.elevators.items():
+            pos = round(e.position(), 3)
+            track = self.tracks[i]
+            moving = pos != self._last_pos[i]
+            if moving and not self._was_moving[i]:
+                track.append([round(self.time - step, 2), self._last_pos[i]])   # it stood until now
+            if moving and self._tick % 5 == 0:
+                track.append([round(self.time, 2), pos])
+            if not moving and self._was_moving[i]:
+                track.append([round(self.time, 2), pos])                        # it just stopped
+            self._was_moving[i] = moving
+            self._last_pos[i] = pos
 
     def _report_states(self):
         for e in self.elevators.values():
@@ -197,8 +263,8 @@ class Simulation:
                 "max_total_s": max(totals)}
 
 
-def run_algorithm(name, config, requests):
-    sim = Simulation(config, requests, ALGORITHMS[name](config))
+def run_algorithm(name, config, requests, parking=None):
+    sim = Simulation(config, requests, ALGORITHMS[name](config), parking=parking)
     sim.run()
     return sim
 
@@ -215,19 +281,22 @@ def main():
         config = json.load(file)
     requests = load_requests(args.requests)
 
-    print("%-9s %10s %9s %12s %12s %12s" %
-          ("algorithm", "passengers", "repeated", "avg wait (s)", "avg total (s)", "max total (s)"))
-    runs = {}
-    for name in ALGORITHMS:
-        sim = run_algorithm(name, config, requests)
-        runs[name] = sim.rows
-        s = sim.summary()
-        print("%-9s %10d %9d %12.1f %13.1f %13.1f" %
-              (name, s["passengers"], s["repeated_calls"],
-               s["avg_wait_s"], s["avg_total_s"], s["max_total_s"]))
-        if name == "lowest":
-            save_output(sim.rows, args.output)
-    save_gui_data(config, runs, GUI_DATA_PATH)
+    print("%-9s %-12s %10s %9s %12s %13s %13s" %
+          ("algorithm", "idle parking", "passengers", "repeated",
+           "avg wait (s)", "avg total (s)", "max total (s)"))
+    runs, tracks = {}, {}
+    for parking_name, parking in (("off", {}), ("on", None)):
+        for name in ALGORITHMS:
+            sim = run_algorithm(name, config, requests, parking)
+            s = sim.summary()
+            print("%-9s %-12s %10d %9d %12.1f %13.1f %13.1f" %
+                  (name, parking_name, s["passengers"], s["repeated_calls"],
+                   s["avg_wait_s"], s["avg_total_s"], s["max_total_s"]))
+            if parking_name == "on":       # the files show the configured behavior
+                runs[name], tracks[name] = sim.rows, sim.tracks
+                if name == "lowest":
+                    save_output(sim.rows, args.output)
+    save_gui_data(config, runs, GUI_DATA_PATH, tracks)
     print("Wrote", args.output, "and", GUI_DATA_PATH)
 
 

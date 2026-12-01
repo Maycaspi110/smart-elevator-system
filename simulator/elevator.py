@@ -42,6 +42,7 @@ class Elevator:
         self.waiting = []           # assigned passengers not yet inside
         self.onboard = []
         self.load_kg = 0.0
+        self.parking = False        # driving to a waiting floor, with no passengers
 
         self._start_floor = self.current_floor
         self._elapsed = 0.0         # time since departure
@@ -55,8 +56,31 @@ class Elevator:
         return len(self.onboard)
 
     def is_idle(self):
-        return (self.target is None and self.door_state == self.CLOSED
+        """No passengers and doors closed. Driving to a waiting floor counts as idle."""
+        return ((self.target is None or self.parking) and self.door_state == self.CLOSED
                 and not self.waiting and not self.onboard)
+
+    def position(self):
+        """Exact position in floors (a fraction while moving). The contract reports whole floors."""
+        if self.target is None:
+            return float(self.current_floor)
+        distance = abs(self.target - self._start_floor)
+        covered = distance_covered(self._elapsed, distance, self.max_speed, self.acceleration)
+        sign = 1 if self.target > self._start_floor else -1
+        return self._start_floor + sign * covered
+
+    def go_park(self, floor):
+        """Idle elevator drives to a waiting floor. Returns False if it cannot or need not."""
+        if not self.is_idle() or self.parking or floor not in self.floors:
+            return False
+        if floor == self.current_floor:
+            return False
+        self.direction = trip_direction(self.current_floor, floor)
+        self._start_floor = self.current_floor
+        self._elapsed = 0.0
+        self.target = floor
+        self.parking = True
+        return True
 
     def is_overloaded(self):
         return self.load_kg > self.max_weight_kg
@@ -125,7 +149,14 @@ class Elevator:
         if total - self._elapsed <= EPSILON:
             self.current_floor = self.target
             self.target = None
-            self._open_door()
+            if self.parking:
+                # Nobody to let in or out, so the doors stay closed. If someone called
+                # on the way, plan the route from here.
+                self.parking = False
+                self.direction = IDLE
+                self._start_next()
+            else:
+                self._open_door()
         else:
             covered = distance_covered(self._elapsed, distance,
                                        self.max_speed, self.acceleration)
@@ -153,6 +184,10 @@ class Elevator:
         best = self.queue()[0]
         if best != self.target and self._can_stop_at(best):
             self.target = best
+        elif self.parking and best != self.target:
+            # An elevator cannot turn around in mid-trip: stop at the first floor
+            # it can, then plan the route from there.
+            self.target = self._first_stoppable_floor()
 
     def _start_next(self):
         stops = self.queue()
