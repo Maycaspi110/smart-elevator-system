@@ -69,6 +69,10 @@ Other functions: `parking_floor`, `period_at`, `save_gui_data` (writes `gui/data
 - Passenger weights and boarding speeds are drawn from `seed + 1`, so every algorithm gets the same passengers.
 - A passenger who cannot get in calls again with a new id (`R7.1`, `R7.2`...), once the doors have closed. The old id keeps only its `ASSIGN` row. Times are measured from the first call.
 
+## metrics.py
+Reads an `output.csv` and computes the metrics without running the simulation: `load_output(path)`, `check_rows(rows)` (finds a DROPOFF before a PICKUP, a missing ASSIGN, a row on the wrong floor...), `compute_metrics(rows)`.
+It reports two views: by request id (the contract's definition, `total = DROPOFF - ASSIGN`) and by passenger, measured from the first call. A repeated call (`R7`, `R7.1`) is linked by the id convention of our simulator. Ids that do not follow it are treated as separate passengers.
+
 ## gui/index.html
 A static page, no server. It reads `gui/data.js` (the config and the `output.csv` rows of each algorithm) and redraws the building at any time. It rebuilds the elevator movement from the stops in the rows, using the same motion formulas as `motion.py`.
 

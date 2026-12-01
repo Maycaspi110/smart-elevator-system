@@ -63,6 +63,7 @@ algorithm.allocate({"request_id": "R1", "time_s": 2.0, "src": 5, "dst": 6})
 | `docs/low-level-design.md` | Classes and their public methods |
 | `docs/allocation-method.md` | The allocation method |
 | `docs/testing-strategy.md` | How we test, and the experiments we ran |
+| `docs/results.md` | Short summary of the results |
 | `config/example.config.json` | Example building and elevators |
 | `simulator/generator.py` | Creates `requests.csv` |
 | `simulator/settings.py` | Our additions that are not in the contract (example values) |
@@ -71,6 +72,8 @@ algorithm.allocate({"request_id": "R1", "time_s": 2.0, "src": 5, "dst": 6})
 | `simulator/passenger.py`, `simulator/elevator.py` | The simulated elevator and passengers |
 | `simulator/allocation.py` | The two allocation algorithms |
 | `simulator/simulation.py` | Runs the clock, sends requests, writes `output.csv` and `gui/data.js` |
+| `simulator/metrics.py` | Computes the metrics from an `output.csv` file alone |
+| `simulator/compare_seeds.py` | Compares the algorithms on several seeds |
 | `gui/index.html` | 3D replay of both algorithms side by side in the browser |
 | `tests/` | Unit tests |
 
@@ -81,6 +84,8 @@ Python 3 is needed. From the project folder:
 ```
 python simulator/generator.py     # creates requests.csv
 python simulator/simulation.py    # runs both algorithms on the same requests, writes output.csv
+python simulator/metrics.py       # metrics from output.csv alone
+python simulator/compare_seeds.py # several seeds, parking on and off (about 3 minutes)
 python -m unittest discover tests
 ```
 
@@ -120,7 +125,7 @@ The contract is not changed. Everything the class did not define, and we need, i
 Idle parking is a behavior of the elevator, not of the algorithm (the contract has no message that moves an elevator without a request), so it is the same for both algorithms.
 The algorithm never sees these settings, except `DOOR_DWELL_S`, which it uses as an estimate (default 3 s).
 
-## Results so far
+## Results so far (full summary: [docs/results.md](docs/results.md))
 Average over 4 seeds (about 260 requests each), the example building with 2 elevators:
 
 | Algorithm | Idle parking | Avg wait (s) | Avg total time (s) | Repeated calls |
