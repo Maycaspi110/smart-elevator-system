@@ -85,7 +85,8 @@ python -m unittest discover tests
 
 The simulation prints a comparison table (passengers, repeated calls, average wait and total time) and writes `output.csv` for our method. It takes about 20 seconds.
 
-**GUI:** open `gui/index.html` in a browser (double click, no server needed). It shows a 3D building (three.js, MIT license, included in `gui/lib`) and replays the baseline and our method side by side on the same requests. People wait at their floor with their destination above their head. There are play/pause, speed and a time slider. `gui/flat.html` is a simpler 2D version. Run the simulation again to refresh its data (`gui/data.js`).
+**GUI:** run `python simulator/open_gui.py`. It opens `gui/index.html` in your default web browser (and runs the simulation first if there is no data yet). No server is needed.
+If you prefer to open the file yourself: it must open in a *browser* (Chrome, Edge...). In PyCharm, right-click `gui/index.html`, then *Open in*, then *Browser*. If it opens as text, it was opened in an editor, not a browser. It shows a 3D building (three.js, MIT license, included in `gui/lib`) and replays the baseline and our method side by side on the same requests. People wait at their floor with their destination above their head. There are play/pause, speed and a time slider. `gui/flat.html` is a simpler 2D version. Run the simulation again to refresh its data (`gui/data.js`).
 
 (On Windows, use `py` if `python` is not found.)
 
@@ -101,6 +102,19 @@ The simulation prints a comparison table (passengers, repeated calls, average wa
 | GUI (`gui/index.html`) | Done |
 | ESP32 | Planned |
 | Results | Planned |
+
+## Our additions to the contract (`simulator/settings.py`)
+The contract is not changed. Everything the class did not define, and we need, is in `simulator/settings.py`. These are example values, not agreed with the class, and can be changed freely.
+
+| Setting | Meaning |
+|---|---|
+| `DURATION_S` | How long new requests are created (seconds) |
+| `DOOR_DWELL_S` | The door closes after this many seconds with no one passing through it (simulates the door sensor) |
+| `PASSENGER_WEIGHT_KG` | Passenger weight, random (mean, std, min). Simulates the load sensor |
+| `GROUP_ARRIVALS` | Some arrivals are groups (2-4 people) with the same source and destination |
+| `TRAFFIC_PERIODS` | Traffic over time: morning peak (up from the lobby), regular, evening peak (down to the lobby), with arrivals per minute |
+
+The algorithm never sees these settings, except `DOOR_DWELL_S`, which it uses as an estimate (default 3 s).
 
 ## Design decisions
 - Python, written to also run on the ESP32 with MicroPython.
