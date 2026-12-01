@@ -164,6 +164,33 @@ class TestLowestAddedTime(unittest.TestCase):
         self.assertEqual(a.allocate(request("R1", 5, 9))["elevator_id"], "E1")
 
 
+class TestSmartChoice(unittest.TestCase):
+    """A busy elevator should not stop for a short hop when another one can take it."""
+
+    def build(self, cls, e2_floor):
+        a = cls(config(elevator("E1", {"min": 0, "max": 60}, 3),
+                       elevator("E2", {"min": 0, "max": 60}, e2_floor)))
+        put_inside(a, "E1", [20, 20])       # E1 is going up to floor 20 with two passengers
+        a.update_state(state("E1", 3, [20], persons=2))
+        return a
+
+    def test_short_hop_goes_to_the_free_elevator(self):
+        # Nearest picks E1 (it is closer to floor 5), but a stop at 5 and 6 delays its two passengers
+        self.assertEqual(self.build(NearestElevator, 10).allocate(request("R1", 5, 6))["elevator_id"], "E1")
+        self.assertEqual(self.build(LowestAddedTime, 10).allocate(request("R1", 5, 6))["elevator_id"], "E2")
+
+    def test_passenger_going_the_same_way_far_is_grouped_with_the_busy_elevator(self):
+        # The free elevator is very far, and 5 -> 20 shares E1's last stop: one extra stop only
+        self.assertEqual(self.build(LowestAddedTime, 55).allocate(request("R1", 5, 20))["elevator_id"], "E1")
+
+    def test_the_more_passengers_inside_the_less_it_stops_for_a_short_hop(self):
+        a = LowestAddedTime(config(elevator("E1", {"min": 0, "max": 60}, 3),
+                                   elevator("E2", {"min": 0, "max": 60}, 35)))
+        put_inside(a, "E1", [20] * 8)
+        a.update_state(state("E1", 3, [20], persons=8))
+        self.assertEqual(a.allocate(request("R1", 5, 6))["elevator_id"], "E2")
+
+
 class TestModelFromReports(unittest.TestCase):
     def setUp(self):
         self.a = LowestAddedTime(config(elevator("E1", {"min": 0, "max": 20}, 0)))
