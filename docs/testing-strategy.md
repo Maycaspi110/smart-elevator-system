@@ -119,7 +119,22 @@ We compared it with five other ways to choose an elevator, in three buildings, o
 
 Ours is the fastest in all three buildings: 10%, 15% and 30% faster than the best of the other rules. The gap is largest with one fast and one slow elevator, because our method knows each elevator's speed (it estimates the time with that elevator's own motion), while the simple rules treat them as equal. The Shabbat elevator is 5 to 8 times slower, because a passenger waits for the elevator to come around, and it fills up on the way (many repeated calls).
 
-### 8. Does the ESP32 give the same answers as the PC?
+### 8. Can we make our method faster by tuning its cost?
+Our cost is the new passenger's time plus the delay to the others. We tried giving the delay more weight (alpha) and a penalty for every new stop (beta, in seconds), to account for passengers who have not called yet (`python simulator/tune_cost.py`; 3 seeds, example building, idle parking off):
+
+| alpha | beta | Avg total time |
+|---|---|---|
+| 1.0 | 0 (our method now) | 71.9 |
+| 1.5 | 0 | 72.5 |
+| 2.0 | 0 | 72.7 |
+| 1.0 | 5 | 71.2 |
+| 1.0 | 10 | 71.4 |
+| 1.5 | 5 | 71.8 |
+| 2.0 | 10 | 71.7 |
+
+**Result: it did not help.** Every version is within 1% of the others, which is within the noise between seeds. We kept the simple formula. Bigger gains would need a different kind of idea, not a different weight.
+
+### 9. Does the ESP32 give the same answers as the PC?
 We ran the whole simulation twice, once with the algorithm on the PC and once asking a pretend ESP32 over a real network connection (the same server code the board runs). The output rows are **identical**: 232 requests answered, same result. This is also a test (`test_esp.py`).
 
 ### Problems that testing found
@@ -134,4 +149,4 @@ We ran the whole simulation twice, once with the algorithm on the PC and once as
 - **The GUI** is checked by looking at screenshots, not by automatic tests.
 - **One building** (the example config, two elevators) and **one traffic pattern.** We have not tried three or more elevators, or other building sizes.
 - **The algorithm's estimate** treats a moving elevator as if it started from rest at its last reported floor, and uses the mean boarding time. It is an estimate, so the choice is not always the best one.
-- **Ideas we did not test:** parking E2 as well; a smarter parking floor; elevators that serve only some floors (we decided all elevators serve all floors, and let the algorithm decide).
+- **Ideas we did not test:** holding the doors at the lobby to fill the elevator; predicting the next requests from the time of day; parking E2 as well; a smarter parking floor; elevators that serve only some floors (we decided all elevators serve all floors, and let the algorithm decide).
