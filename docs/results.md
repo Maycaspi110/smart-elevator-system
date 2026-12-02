@@ -9,7 +9,7 @@ Short summary of the assignment (item 12). The algorithm ran on MicroPython in a
 - A 3D GUI that plays both methods side by side on the same passengers, a script that computes the metrics from `output.csv` alone, and the ESP32 side: a small server that runs our method and answers the simulator over WiFi.
 
 ## Setup
-The example building: floors -2 to 20, two elevators (E1 stops everywhere, E2 skips floors 1 to 9 and the basement). One simulated hour: a morning peak (mostly up from the lobby), a regular period, and an evening peak (mostly down to the lobby). About 240 to 300 requests per run, some of them groups of 2 to 4 people. Idle parking is on: E1 waits at the lobby in the morning and in the upper half in the evening. Details: `simulator/settings.py`.
+The example building: floors -2 to 20, two elevators (we also checked 3 and 4 elevators: more elevators make every rule faster, but ours stays the fastest by a similar margin, so two are enough for the example) (E1 stops everywhere, E2 skips floors 1 to 9 and the basement). One simulated hour: a morning peak (mostly up from the lobby), a regular period, and an evening peak (mostly down to the lobby). About 240 to 300 requests per run, some of them groups of 2 to 4 people. Idle parking is on: E1 waits at the lobby in the morning and in the upper half in the evening. Details: `simulator/settings.py`.
 
 ## Main result
 Average of 4 seeds (each seed gives different requests and passengers). Times in seconds, measured from the first call to arriving at the destination.

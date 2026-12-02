@@ -10,7 +10,7 @@ It is simple, but the closest elevator is not always the fastest. We use it for 
 
 ## Our Method: Lowest Added Time
 For each new request:
-1. Keep the elevators that stop at both src and dst and are expected to have room.
+1. Keep the elevators that stop at both src and dst and are expected to have room. (Room is estimated from the number of persons, because the algorithm does not know the weight of a passenger before they board. The real limit is the weight: the elevator measures it, and if it is exceeded the last person to enter leaves and calls again.)
 2. For each one, add the request to its stops and order them by LOOK.
 3. Calculate its cost:
 

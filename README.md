@@ -165,6 +165,8 @@ Average over 4 seeds (about 260 requests each), the example building with 2 elev
 Our method is about 28% faster in total time, on every seed we ran. Idle parking made almost no difference here (under 1 second either way), probably because the elevators are rarely idle during the peaks. These are early numbers: one building and one traffic pattern.
 
 ## Design decisions
+- **Two elevators in the example.** We checked 2, 3 and 4 elevators: more elevators make every rule faster, but our method stays the fastest by a similar margin (17% to 24%, see `docs/testing-strategy.md`, experiment 9). So the number of elevators does not change the conclusion, and we keep the example small with two.
+- **Capacity: weight is the real limit, the number of persons is an estimate.** The contract gives both `max_weight_kg` and `max_persons`. The elevator is full when either one is reached. The elevator measures the weight (as people walk in), and if it is over the limit the last person leaves and calls again. The algorithm never knows a passenger's weight before they board, so it estimates the free room from the number of persons. In our example, 13 persons of about 70 kg is 910 kg, below the 1000 kg limit, so the number of persons is reached first and weight rarely decides.
 - Python, written to also run on the ESP32 with MicroPython.
 - The contract is not changed. Our additions are only in `settings.py`.
 - The algorithm never receives future requests or passenger weights.
