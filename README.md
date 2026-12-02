@@ -76,6 +76,7 @@ algorithm.allocate({"request_id": "R1", "time_s": 2.0, "src": 5, "dst": 6})
 | `simulator/metrics.py` | Computes the metrics from an `output.csv` file alone |
 | `simulator/compare_seeds.py` | Compares the algorithms on several seeds |
 | `simulator/baselines.py` | Simple rules to compare with (round robin, least loaded, random, Shabbat elevator) |
+| `simulator/more_elevators.py` | Checks our method with 2, 3 and 4 elevators |
 | `simulator/tune_cost.py` | An experiment: tuning our cost formula (did not help) |
 | `simulator/experiments.py` | Compares all the rules in three buildings: writes `docs/experiments.md` |
 | `simulator/esp_link.py` | PC side of the ESP32 link: asks the board for each decision |

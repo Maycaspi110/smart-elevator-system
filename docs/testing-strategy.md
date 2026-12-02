@@ -134,7 +134,18 @@ Our cost is the new passenger's time plus the delay to the others. We tried givi
 
 **Result: it did not help.** Every version is within 1% of the others, which is within the noise between seeds. We kept the simple formula. Bigger gains would need a different kind of idea, not a different weight.
 
-### 9. Does the ESP32 give the same answers as the PC?
+### 9. Does it matter how many elevators there are?
+We ran four of the rules with 2, 3 and 4 identical elevators (`python simulator/more_elevators.py`; 2 seeds, idle parking off). Average total time in seconds:
+
+| Elevators | Nearest | Least loaded | Round robin | **Ours** | Ours against the best other |
+|---|---|---|---|---|---|
+| 2 | 84.1 | 84.4 | 88.2 | **70.1** | 17% faster |
+| 3 | 67.4 | 62.4 | 62.7 | **47.7** | 24% faster |
+| 4 | 68.1 | 49.8 | 51.5 | **40.3** | 19% faster |
+
+**Result:** more elevators make everyone faster, but our method stays the best, by a similar margin (17% to 24%). So the number of elevators in the example (2) is not critical for the conclusion.
+
+### 10. Does the ESP32 give the same answers as the PC?
 We ran the whole simulation twice, once with the algorithm on the PC and once asking a pretend ESP32 over a real network connection (the same server code the board runs). The output rows are **identical**: 232 requests answered, same result. This is also a test (`test_esp.py`).
 
 ### Problems that testing found
@@ -147,6 +158,6 @@ We ran the whole simulation twice, once with the algorithm on the PC and once as
 ## Not tested yet, and known limits
 - **Physical ESP32:** the algorithm ran on MicroPython v1.21.0 in the Wokwi online simulator, and gave the same three decisions as on the PC. But the WiFi server (`main.py`, `server.py`) was tested only against a pretend board on the PC, and nothing has run on a physical board.
 - **The GUI** is checked by looking at screenshots, not by automatic tests.
-- **One building** (the example config, two elevators) and **one traffic pattern.** We have not tried three or more elevators, or other building sizes.
+- **One traffic pattern,** and one building height. We tried 2, 3 and 4 elevators, and a fast and a slow one, but not other building sizes.
 - **The algorithm's estimate** treats a moving elevator as if it started from rest at its last reported floor, and uses the mean boarding time. It is an estimate, so the choice is not always the best one.
 - **Ideas we did not test:** holding the doors at the lobby to fill the elevator; predicting the next requests from the time of day; parking E2 as well; a smarter parking floor; elevators that serve only some floors (we decided all elevators serve all floors, and let the algorithm decide).
