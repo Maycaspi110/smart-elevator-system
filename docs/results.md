@@ -48,6 +48,9 @@ Our method is the fastest in all three. The largest gap (30%) is when one elevat
 
 All the experiments, with numbers, are in [testing-strategy.md](testing-strategy.md).
 
+## Comparison with a published paper
+We rebuilt the setup of Crites & Barto (1998): 10 floors, 4 cars, a one-hour down-peak with their arrival rates, 30 seeds. In system time (wait plus ride) our method is 41 to 44 s, against 47 to 59 s for the classical controllers in the paper and 42 to 45 s for their best learned controller, so it is competitive with them. In average wait their learned controller is 3 to 5 s better than ours. Caveats: their controllers do not know the destination and ours does, and the paper does not say whether the arrival rates are per floor or for the whole building (we ran both). Details: [benchmark-crites-barto.md](benchmark-crites-barto.md).
+
 ## Limitations
 - One building, one traffic pattern, and a small number of seeds. About 29% is a good indication, not a promise for other buildings.
 - The algorithm decides once per request and does not change its mind. A later request can make an earlier decision less good.

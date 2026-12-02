@@ -103,6 +103,7 @@ The WiFi link between the simulation and the board was tested against a mock boa
 | `docs/allocation-method.md` | The allocation method |
 | `docs/testing-strategy.md` | How we test, and the experiments we ran |
 | `docs/results.md` | Summary of the results |
+| `docs/benchmark-crites-barto.md` | Comparison with the published results of Crites & Barto (1998), on a rebuilt version of their setup |
 | `docs/experiments.md` | Our method versus four other rules, in three buildings (generated automatically) |
 | `config/example.config.json` | Example building and elevators (per the contract) |
 | `simulator/generator.py` | Creates `requests.csv` |
@@ -114,6 +115,7 @@ The WiFi link between the simulation and the board was tested against a mock boa
 | `simulator/baselines.py` | Simple rules for comparison (round robin, least loaded, random) |
 | `simulator/simulation.py` | Runs the clock, sends requests, writes `output.csv` and `gui/data.js` |
 | `simulator/metrics.py` | Computes metrics from `output.csv` only |
+| `simulator/benchmark_crites.py` | Rebuilds the Crites & Barto setup and compares our rules with their published tables |
 | `simulator/experiments.py` | Compares all the rules in three buildings and writes `docs/experiments.md` |
 | `simulator/compare_seeds.py`, `more_elevators.py`, `tune_cost.py` | Experiments: several seeds, several elevators, cost tuning |
 | `simulator/esp_link.py` | The computer's side of the link to the ESP32 |
