@@ -70,13 +70,14 @@ def save_output(rows, path):
             writer.writerow({**row, "time_s": f"{row['time_s']:.2f}"})
 
 
-def save_gui_data(config, runs, path, tracks=None, summaries=None):
+def save_gui_data(config, runs, path, tracks=None, summaries=None, weights=None):
     """Writes what the GUI page needs: the config, the output rows of each algorithm,
     and (for the 3D view) where each elevator was over time.
 
     A .js file, not .json, so the page also works when opened straight from the disk.
     """
-    data = {"config": config, "runs": runs, "tracks": tracks or {}, "summaries": summaries or {}}
+    data = {"config": config, "runs": runs, "tracks": tracks or {}, "summaries": summaries or {},
+            "weights": weights or {}}
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8") as file:
         file.write("window.SIM_DATA = " + json.dumps(data) + ";\n")
@@ -260,6 +261,10 @@ class Simulation:
 
     # --- results ---
 
+    def weights(self):
+        """{request_id: weight in kg} of every passenger (for the GUI)."""
+        return {p.request_id: round(p.weight_kg, 1) for p in self.passengers}
+
     def summary(self):
         """Average times in seconds, measured from each passenger's first call."""
         arrived = [p for p in self.passengers if p.dropoff_time_s is not None]
@@ -296,7 +301,7 @@ def main():
     print("%-9s %-12s %10s %9s %12s %13s %13s" %
           ("algorithm", "idle parking", "passengers", "repeated",
            "avg wait (s)", "avg total (s)", "max total (s)"))
-    runs, tracks, summaries = {}, {}, {}
+    runs, tracks, summaries, weights = {}, {}, {}, {}
     for parking_name, parking in (("off", {}), ("on", None)):
         for name in ALGORITHMS:
             sim = run_algorithm(name, config, requests, parking)
@@ -306,6 +311,7 @@ def main():
                    s["avg_wait_s"], s["avg_total_s"], s["max_total_s"]))
             if parking_name == "on":       # the files show the configured behavior
                 runs[name], tracks[name], summaries[name] = sim.rows, sim.tracks, s
+                weights.update(sim.weights())
                 if name == "lowest":
                     save_output(sim.rows, args.output)
     # The other rules, only for the GUI (the experiments are in experiments.py)
@@ -315,9 +321,10 @@ def main():
             sim = Simulation(config, requests, cls(config), sweep=sweep)
             sim.run()
             runs[name], tracks[name], summaries[name] = sim.rows, sim.tracks, sim.summary()
+            weights.update(sim.weights())
             print("%-12s (for the GUI) avg wait %.1f s, avg total %.1f s" %
                   (name, summaries[name]["avg_wait_s"], summaries[name]["avg_total_s"]))
-    save_gui_data(config, runs, GUI_DATA_PATH, tracks, summaries)
+    save_gui_data(config, runs, GUI_DATA_PATH, tracks, summaries, weights)
     print("Wrote", args.output, "and", GUI_DATA_PATH)
     if args.esp:
         from esp_link import RemoteAllocator

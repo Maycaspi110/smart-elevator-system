@@ -1,39 +1,43 @@
-Optimization Problem Definition
-Static Data
+# הגדרת בעיית האופטימיזציה
 
-The building's floors, its elevators, and the maximum load of each elevator.
+## נתונים קבועים
+קומות הבניין, המעליות שבו, והעומס המרבי של כל מעלית (משקל מרבי ומספר נוסעים מרבי).
 
-Real-Time Input
-Request: call time, source floor and destination floor.
-State of each elevator: position, direction, planned stops and current load.
-Decision
+## קלט בזמן אמת
+- **בקשה:** זמן הקריאה, קומת המוצא וקומת היעד.
+- **מצב כל מעלית:** הקומה, תור העצירות המתוכננות, ואם יש חיישנים גם כמה נוסעים והעומס הנוכחי בק״ג.
 
-Which elevator serves each request, and how to add the new stops to its route.
+## ההחלטה
+איזו מעלית משרתת כל בקשה, ואיך מוסיפים את העצירות החדשות למסלול שלה.
 
-Objective
+## המטרה
+למזער את הזמן הממוצע מרגע הקריאה למעלית ועד ההגעה ליעד.
 
-Minimize the average time from calling an elevator to arriving at the destination.
+## אילוצים
+- העומס במעלית לא עובר את המרבי (גם במשקל וגם במספר הנוסעים).
+- מעלית נעה רק כשהדלת סגורה.
+- הדלת נסגרת אחרי X שניות בלי מעבר של אדם, ולא נסגרת כל עוד אדם מזוהה בפתח.
+- כל נוסע מגיע ליעדו, ושום בקשה לא נשארת בלי מענה.
 
-Constraints
-An elevator's load must not exceed its maximum load.
-An elevator moves only when its door is closed.
-The door closes after X seconds with no one passing through, and does not close while a person is detected in the doorway.
-Every passenger reaches their destination, and no request is left unserved.
-Online Setting
+## מצב מקוון (online)
+כל החלטה מתקבלת רק לפי מה שידוע באותו רגע. אין שום מידע על בקשות עתידיות.
 
-Each decision is based only on what is known at that moment, with no information about future requests.
+## הנחות
+- **המערכת בוחרת את המעלית, לא הנוסע.**
+- **ההקצאה סופית.** מעלית שמגיעה מלאה היא חריג, והנוסע מוקצה מחדש (ראו בהמשך).
+- **אם מעלית צפויה להיות מלאה,** המערכת מקצה מראש מעלית אחרת.
+- **מעלית בלי בקשות** נשארת במקומה, אלא אם הוגדרה לה "חנייה" ב-`settings.py`.
+  - חנייה: מעלית שהדלתות שלה סגורות 5 שניות בלי נוסעים נוסעת לקומת המתנה שתלויה בשעה (למשל הלובי בבוקר, ואמצע החצי העליון בערב).
+  - ברגע שמוקצית לה בקשה, היא נוסעת אל הבקשה.
+  - האלגוריתם לא שולט בזה, כי בחוזה אין הודעה שמזיזה מעלית בלי בקשה. זו התנהגות של המעלית עצמה, זהה לכל אלגוריתם הקצאה.
 
-Assumptions
-The system chooses the elevator, not the passenger.
-An assignment is final. An elevator that arrives full is an exception, and the passenger is then assigned again.
-If an elevator is expected to be full, the system assigns a different elevator in advance.
-An elevator with no requests stays where it is, unless idle parking is defined for it in settings.py.
-With idle parking, an elevator whose doors have been closed for 5 seconds with no passengers drives to a waiting floor that depends on the time of day (for example the lobby in the morning, and the middle of the upper half in the evening). As soon as a request is assigned to it, it goes to the request instead. The algorithm does not control this, because the contract has no message that moves an elevator without a request. It is a behavior of the elevator, the same for every allocation algorithm.
-Measurement and Load
-We follow the shared class contract: a repeated request gets a new request_id.
-The simulator internally keeps the link to the original request, and measures the time from that first call until arrival at the destination.
-The elevator measures the total load as passengers enter. If the limit is exceeded, the last passenger to enter leaves and sends a new request.
-Before boarding, available space can be estimated from the number of passengers (max_persons).
-To Clarify with the Class
-How the simulator determines passenger weights.
-How to measure the time of a repeated request when comparing results between teams.
+## מדידה ועומס
+- **לפי החוזה המשותף,** קריאה חוזרת מקבלת `request_id` חדש.
+- **הסימולטור שומר פנימית את הקשר** לקריאה המקורית, ומודד את הזמן מהקריאה הראשונה ועד ההגעה ליעד. האלגוריתם עצמו לא יודע שמדובר באותו אדם, והוא רואה כל קריאה כבקשה נפרדת.
+- **המגבלה האמיתית היא המשקל.** המעלית שוקלת את הנכנסים. אם עברו את המשקל המרבי, האחרון שנכנס יוצא ושולח בקשה חדשה.
+- **גם מספר הנוסעים מוגבל** (`max_persons`), כי גם כשהמשקל עוד לא עבר, המעלית יכולה להיות צפופה. המעלית נחשבת מלאה כשאחד משני התנאים מתקיים.
+- **לפני הכניסה,** האלגוריתם לא יודע כמה שוקל כל נוסע. הוא מעריך את המקום הפנוי לפי מספר הנוסעים, ואם המעלית מדווחת את המשקל שלה (`load_kg`), גם לפי המשקל, בהנחה שנוסע שוקל כ-75 ק״ג.
+
+## נקודות לבירור בכיתה
+- איך הסימולטור קובע משקל לנוסעים. (אצלנו: ערכים אקראיים ב-`settings.py`.)
+- איך מודדים את הזמן של בקשה חוזרת כשמשווים תוצאות בין צוותים.

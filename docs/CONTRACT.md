@@ -1,7 +1,5 @@
 # חוזה JSON משותף – מערכת הקצאת מעליות חכמה (מטלה 3)
 
-> זה החוזה שהוסכם בכיתה. לא משנים אותו בפרויקט שלנו. הוספות שלנו נמצאות ב-`simulator/settings.py`.
-
 ## חלק א' – הסבר ותיעוד
 
 ### 1. מטרת החוזה
@@ -200,15 +198,24 @@ JSON Schema (draft 2020-12). השורש מתאר את קובץ הקונפיגו�
         {
           "type": "object",
           "properties": {
-            "min": { "type": "integer" },
-            "max": { "type": "integer" }
+            "min": {
+              "type": "integer"
+            },
+            "max": {
+              "type": "integer"
+            }
           },
-          "required": ["min", "max"],
+          "required": [
+            "min",
+            "max"
+          ],
           "additionalProperties": false
         },
         {
           "type": "array",
-          "items": { "type": "integer" },
+          "items": {
+            "type": "integer"
+          },
           "minItems": 1,
           "uniqueItems": true
         }
@@ -217,118 +224,272 @@ JSON Schema (draft 2020-12). השורש מתאר את קובץ הקונפיגו�
     "SimulationConfig": {
       "type": "object",
       "properties": {
-        "seed": { "type": "integer" },
-        "building": { "$ref": "#/$defs/Building" }
+        "seed": {
+          "type": "integer"
+        },
+        "building": {
+          "$ref": "#/$defs/Building"
+        }
       },
-      "required": ["seed", "building"],
+      "required": [
+        "seed",
+        "building"
+      ],
       "additionalProperties": false
     },
     "Building": {
       "type": "object",
       "properties": {
-        "name": { "type": "string", "minLength": 1 },
-        "address": { "type": "string" },
-        "floors": { "$ref": "#/$defs/Floors" },
-        "metadata": { "$ref": "#/$defs/BuildingMetadata" },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "address": {
+          "type": "string"
+        },
+        "floors": {
+          "$ref": "#/$defs/Floors"
+        },
+        "metadata": {
+          "$ref": "#/$defs/BuildingMetadata"
+        },
         "elevators": {
           "type": "array",
-          "items": { "$ref": "#/$defs/Elevator" },
+          "items": {
+            "$ref": "#/$defs/Elevator"
+          },
           "minItems": 1
         }
       },
-      "required": ["name", "floors", "elevators"],
+      "required": [
+        "name",
+        "floors",
+        "elevators"
+      ],
       "additionalProperties": false
     },
     "BuildingMetadata": {
       "type": "object",
       "properties": {
         "building_type": {
-          "enum": ["office", "residential", "hotel", "hospital", "mixed"]
+          "enum": [
+            "office",
+            "residential",
+            "hotel",
+            "hospital",
+            "mixed"
+          ]
         },
-        "lobby_floor": { "type": "integer" },
-        "occupants": { "type": "integer", "minimum": 0 },
-        "timezone": { "type": "string" },
-        "notes": { "type": "string" }
+        "lobby_floor": {
+          "type": "integer"
+        },
+        "occupants": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "timezone": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        }
       },
       "additionalProperties": false
     },
     "Elevator": {
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1 },
-        "floors": { "$ref": "#/$defs/Floors" },
-        "initial_floor": { "type": "integer" },
-        "max_weight_kg": { "type": "number", "exclusiveMinimum": 0 },
-        "max_persons": { "type": "integer", "minimum": 1 },
-        "door_open_s": { "type": "number", "minimum": 0 },
-        "door_close_s": { "type": "number", "minimum": 0 },
-        "max_speed_floors_per_s": { "type": "number", "exclusiveMinimum": 0 },
-        "acceleration_floors_per_s2": { "type": "number", "exclusiveMinimum": 0 },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "floors": {
+          "$ref": "#/$defs/Floors"
+        },
+        "initial_floor": {
+          "type": "integer"
+        },
+        "max_weight_kg": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "max_persons": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "door_open_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "door_close_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "max_speed_floors_per_s": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "acceleration_floors_per_s2": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
         "boarding_time_s": {
           "type": "object",
           "properties": {
-            "mean": { "type": "number", "exclusiveMinimum": 0 },
-            "std": { "type": "number", "minimum": 0 },
-            "min": { "type": "number", "minimum": 0 }
+            "mean": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "std": {
+              "type": "number",
+              "minimum": 0
+            },
+            "min": {
+              "type": "number",
+              "minimum": 0
+            }
           },
-          "required": ["mean", "std", "min"],
+          "required": [
+            "mean",
+            "std",
+            "min"
+          ],
           "additionalProperties": false
         }
       },
       "required": [
-        "id", "floors", "initial_floor", "max_weight_kg", "max_persons",
-        "door_open_s", "door_close_s", "max_speed_floors_per_s",
-        "acceleration_floors_per_s2", "boarding_time_s"
+        "id",
+        "floors",
+        "initial_floor",
+        "max_weight_kg",
+        "max_persons",
+        "door_open_s",
+        "door_close_s",
+        "max_speed_floors_per_s",
+        "acceleration_floors_per_s2",
+        "boarding_time_s"
       ],
       "additionalProperties": false
     },
     "ElevatorState": {
       "type": "object",
       "properties": {
-        "elevator_id": { "type": "string" },
-        "time_s": { "type": "number", "minimum": 0 },
-        "floor": { "type": "integer" },
-        "queue": { "type": "array", "items": { "type": "integer" } },
-        "persons": { "type": "integer", "minimum": 0 },
-        "load_kg": { "type": "number", "minimum": 0 }
+        "elevator_id": {
+          "type": "string"
+        },
+        "time_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "floor": {
+          "type": "integer"
+        },
+        "queue": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "persons": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "load_kg": {
+          "type": "number",
+          "minimum": 0
+        }
       },
-      "required": ["elevator_id", "time_s", "floor", "queue"],
+      "required": [
+        "elevator_id",
+        "time_s",
+        "floor",
+        "queue"
+      ],
       "additionalProperties": false
     },
     "Request": {
       "type": "object",
       "properties": {
-        "request_id": { "type": "string", "minLength": 1 },
-        "time_s": { "type": "number", "minimum": 0 },
-        "src": { "type": "integer" },
-        "dst": { "type": "integer" }
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "time_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "src": {
+          "type": "integer"
+        },
+        "dst": {
+          "type": "integer"
+        }
       },
-      "required": ["request_id", "time_s", "src", "dst"],
+      "required": [
+        "request_id",
+        "time_s",
+        "src",
+        "dst"
+      ],
       "additionalProperties": false
     },
     "Response": {
       "type": "object",
       "properties": {
-        "request_id": { "type": "string" },
-        "elevator_id": { "type": "string" }
+        "request_id": {
+          "type": "string"
+        },
+        "elevator_id": {
+          "type": "string"
+        }
       },
-      "required": ["request_id", "elevator_id"],
+      "required": [
+        "request_id",
+        "elevator_id"
+      ],
       "additionalProperties": false
     },
-    "RequestsCsvRow": { "$ref": "#/$defs/Request" },
+    "RequestsCsvRow": {
+      "$ref": "#/$defs/Request"
+    },
     "OutputCsvRow": {
       "type": "object",
       "properties": {
-        "request_id": { "type": "string" },
-        "time_s": { "type": "number", "minimum": 0 },
-        "src": { "type": "integer" },
-        "dst": { "type": "integer" },
-        "elevator_id": { "type": "string" },
-        "event": { "enum": ["ASSIGN", "PICKUP", "DROPOFF"] },
-        "floor": { "type": "integer" }
+        "request_id": {
+          "type": "string"
+        },
+        "time_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "src": {
+          "type": "integer"
+        },
+        "dst": {
+          "type": "integer"
+        },
+        "elevator_id": {
+          "type": "string"
+        },
+        "event": {
+          "enum": [
+            "ASSIGN",
+            "PICKUP",
+            "DROPOFF"
+          ]
+        },
+        "floor": {
+          "type": "integer"
+        }
       },
       "required": [
-        "request_id", "time_s", "src", "dst", "elevator_id", "event", "floor"
+        "request_id",
+        "time_s",
+        "src",
+        "dst",
+        "elevator_id",
+        "event",
+        "floor"
       ],
       "additionalProperties": false
     }
@@ -337,4 +498,41 @@ JSON Schema (draft 2020-12). השורש מתאר את קובץ הקונפיגו�
 ```
 
 ### קובץ דוגמה – `example.config.json`
-הקונפיגורציה התקינה לפי הסכמה נמצאת ב-[config/example.config.json](../config/example.config.json).
+קונפיגורציה תקינה לפי הסכמה (נבדקה):
+```json
+{
+  "seed": 42,
+  "building": {
+    "name": "Ariel Tower",
+    "address": "1 Science Park, Ariel",
+    "floors": { "min": -2, "max": 20 },
+    "metadata": { "building_type": "office", "lobby_floor": 0, "occupants": 900, "timezone": "Asia/Jerusalem" },
+    "elevators": [
+      {
+        "id": "E1",
+        "floors": { "min": -2, "max": 20 },
+        "initial_floor": 0,
+        "max_weight_kg": 1000,
+        "max_persons": 13,
+        "door_open_s": 2.0,
+        "door_close_s": 2.5,
+        "max_speed_floors_per_s": 0.8,
+        "acceleration_floors_per_s2": 0.3,
+        "boarding_time_s": { "mean": 1.2, "std": 0.3, "min": 0.3 }
+      },
+      {
+        "id": "E2",
+        "floors": [0, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+        "initial_floor": 10,
+        "max_weight_kg": 1600,
+        "max_persons": 20,
+        "door_open_s": 1.8,
+        "door_close_s": 2.2,
+        "max_speed_floors_per_s": 1.2,
+        "acceleration_floors_per_s2": 0.4,
+        "boarding_time_s": { "mean": 1.0, "std": 0.2, "min": 0.3 }
+      }
+    ]
+  }
+}
+```

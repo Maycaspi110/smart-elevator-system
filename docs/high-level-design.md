@@ -1,43 +1,47 @@
-# High-Level Design
+# תכנון עליון
 
-## Components
-| Component | Responsibility |
+## הרכיבים
+| רכיב | תפקיד |
 |---|---|
-| Request Generator | Creates the file of time-based requests in advance, according to the simulation settings. |
-| Simulator | Runs the virtual building: advances time, sends each request when its time arrives, moves elevators, operates doors, moves passengers in and out, and records results. |
-| Allocation Algorithm | Decides which elevator serves each request, aiming to minimize the average time to destination, including edge cases. |
-| GUI | Displays what happens in the simulation. |
-| Communication | Connects the simulator on the PC to the ESP32 over WiFi or BLE. |
+| מחולל בקשות | יוצר מראש את קובץ הבקשות לפי הזמן, לפי הגדרות הסימולציה. |
+| סימולטור | מריץ את הבניין הווירטואלי: מקדם את הזמן, שולח כל בקשה בזמנה, מזיז מעליות, מפעיל דלתות, מכניס ומוציא נוסעים, ורושם תוצאות. |
+| אלגוריתם הקצאה | מחליט איזו מעלית משרתת כל בקשה, כדי למזער את הזמן הממוצע עד היעד, כולל מקרי קצה. |
+| GUI | מציג את מה שקורה בסימולציה. |
+| תקשורת | מחברת את הסימולטור במחשב אל ה-ESP32 ב-WiFi או ב-BLE. |
 
-## Data Flow
+## זרימת הנתונים
 ```
-Request Generator -> Simulator <-> Allocation Algorithm (on the PC or on the ESP32)
-                         |
-                         v
-                        GUI
+מחולל בקשות -> סימולטור <-> אלגוריתם הקצאה (במחשב או על ה-ESP32)
+                  |
+                  v
+                 GUI
 ```
 
-1. The algorithm receives the building and elevator configuration once, at the start.
-2. The simulator reports elevator states to the algorithm.
-3. When a request's time arrives, the simulator sends it to the algorithm.
-4. The algorithm returns the request_id and the chosen elevator_id.
-5. The simulator moves the elevator, and the GUI shows it.
+1. האלגוריתם מקבל פעם אחת, בתחילת הריצה, את הגדרות הבניין והמעליות.
+2. הסימולטור מדווח לאלגוריתם על מצב המעליות.
+3. כשמגיע זמנה של בקשה, הסימולטור שולח אותה לאלגוריתם.
+4. האלגוריתם מחזיר את `request_id` ואת `elevator_id` שנבחרה.
+5. הסימולטור מזיז את המעלית, וה-GUI מציג.
 
-The algorithm never receives future requests.
+האלגוריתם אף פעם לא מקבל בקשות עתידיות.
 
-## Stop Order
-We use LOOK: an elevator keeps its direction until there are no more requests ahead, then turns around.
-The stop order follows floor positions and direction, not the order in which requests were made.
-The contract's `queue` field lists the stops in the order the elevator will make them, but does not define how to order them. We order it by LOOK.
-Both our simulator and our algorithm apply this rule.
+## חיוג יעד
+במערכת חיוג יעד הנוסע מזין את קומת היעד לפני שהוא נכנס (בלוח בקומה, בכרטיס או באפליקציה). לכן כל בקשה כבר כוללת גם את `src` וגם את `dst`, והמערכת יכולה לקבץ נוסעים שנוסעים לקומות דומות באותה מעלית ולחסוך עצירות. הקיבוץ אצלנו נובע מהעלות: נוסע שהיעד שלו כבר עצירה במסלול של מעלית כמעט לא מוסיף לה זמן.
 
-## Running on the PC and on the ESP32
-The same allocation method is developed and tested on the PC first, and then runs on the ESP32.
+## סדר העצירות
+אנחנו משתמשים בשיטת LOOK: מעלית ממשיכה באותו כיוון עד שאין עוד מי שמחכה לפניה, ואז מסתובבת.
+סדר העצירות נקבע לפי מיקום הקומות והכיוון, ולא לפי הסדר שבו נעשו הבקשות.
+שדה `queue` בחוזה מציג את העצירות לפי הסדר שבו המעלית תבצע אותן, אבל החוזה לא קובע איך לסדר אותן. אנחנו מסדרים לפי LOOK.
+גם הסימולטור וגם האלגוריתם שלנו משתמשים באותו כלל.
 
-## To Clarify with the Class
-- The contract's response contains no stop order. How should simulators and algorithms from different teams agree on it?
+## ריצה במחשב ועל ה-ESP32
+שיטת ההקצאה מפותחת ונבדקת קודם במחשב, ואחר כך רצה על ה-ESP32. הקוד זהה: האלגוריתם לא תלוי בסימולטור, ולכן אפשר להעתיק אותו ללוח כמו שהוא (ראו `esp32/README.md`).
 
-## Sensors (on the real elevator, ESP32)
-- **Door obstruction:** an infrared beam (or a light curtain) across the doorway. While the beam is blocked, the door does not close and the dwell timer restarts. In the simulator this is `door_dwell_s`: the door closes only after that many seconds with no one passing.
-- **Load:** load cells under the cabin floor, read through an HX711 amplifier connected to the ESP32. The ESP32 sums the readings, subtracts the empty-cabin weight, and reports `load_kg`. If it is above `max_weight_kg`, the last passenger leaves and sends a new request. In the simulator, each passenger has a random weight (`PASSENGER_WEIGHT_KG` in settings.py), and the elevator adds it when the passenger boards.
-- The contract has no field for the door sensor. It only affects timing, which the algorithm learns from `ElevatorState`.
+## חיישנים (במעלית אמיתית, על ה-ESP32)
+- **מהירות ומיקום:** מקודד (encoder) על המנוע, או חיישן קומה בכל קומה. ה-ESP32 מחשב מזה את הקומה האחרונה שהמעלית עברה ומדווח אותה ב-`floor`. בסימולטור זה `Elevator.position()` ו-`motion.py` (תאוצה קבועה, מהירות קבועה והאטה).
+- **הפרעה לדלת:** קרן אינפרא-אדום (או וילון אור) לרוחב הפתח. כל עוד הקרן חסומה, הדלת לא נסגרת והטיימר מתחיל מחדש. בסימולטור זה `door_dwell_s`: הדלת נסגרת רק אחרי כמה שניות בלי מעבר.
+- **משקל:** חיישני משקל מתחת לרצפת התא, שנקראים דרך מגבר HX711 שמחובר ל-ESP32. ה-ESP32 מסכם את הקריאות, מחסר את משקל התא הריק ומדווח `load_kg`. אם הוא גדול מ-`max_weight_kg`, האחרון שנכנס יוצא ושולח בקשה חדשה. בסימולטור לכל נוסע יש משקל אקראי (`PASSENGER_WEIGHT_KG` ב-`settings.py`), והמעלית מוסיפה אותו כשהנוסע נכנס.
+- בחוזה אין שדה לחיישן הדלת. הוא משפיע רק על התזמון, והאלגוריתם לומד עליו מ-`ElevatorState`.
+
+## נקודה לבירור בכיתה
+- התשובה בחוזה (`Response`) לא כוללת סדר עצירות. איך סימולטורים ואלגוריתמים של צוותים שונים אמורים להסכים על זה?

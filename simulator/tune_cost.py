@@ -22,8 +22,8 @@ def tuned(alpha, beta):
             cost, route_time, peak = LowestAddedTime._cost(self, m, new)
             if alpha == 1.0 and beta == 0:
                 return cost, route_time, peak
-            before, _, _ = self._simulate(m, m.waiting, m.onboard)
-            after, _, _ = self._simulate(m, m.waiting + [new], m.onboard)
+            before = self._simulate(m, m.waiting, m.onboard)[0]
+            after = self._simulate(m, m.waiting + [new], m.onboard)[0]
             delay = sum(after.get(r, route_time) - before[r] for r in before)
             new_time = after.get(new[0], route_time)
             inside = [d for _, d in m.onboard]

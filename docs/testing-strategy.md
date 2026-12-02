@@ -1,163 +1,165 @@
-# Testing Strategy
+# אסטרטגיית בדיקות
 
-## What we want to be sure of
-1. **Each part is correct on its own:** motion, stop order, the elevator, the allocation methods.
-2. **The parts work together:** a full simulation serves every passenger, follows the contract, and gives the same result for the same seed.
-3. **Our method really is better than the baseline,** and we know by how much, on more than one run.
-4. **Edge cases do not crash or loop forever:** full elevators, no suitable elevator, equal costs, passengers that are refused.
+## במה אנחנו רוצים להיות בטוחים
+1. **כל חלק נכון בפני עצמו:** התנועה, סדר העצירות, המעלית, שיטות ההקצאה.
+2. **החלקים עובדים יחד:** סימולציה מלאה משרתת כל נוסע, עומדת בחוזה, ונותנת אותה תוצאה לאותו seed.
+3. **השיטה שלנו באמת טובה יותר** משיטות אחרות, ואנחנו יודעים בכמה, ביותר מריצה אחת.
+4. **מקרי קצה לא קורסים ולא נתקעים:** מעליות מלאות, אין מעלית מתאימה, עלויות שוות, נוסעים שנדחים.
 
-## Levels
+## הרמות
 
-| Level | What | Where |
+| רמה | מה | איפה |
 |---|---|---|
-| Unit tests | One module at a time, with small hand-made cases. Expected values are worked out by hand or taken from the contract | `tests/test_motion.py`, `test_route_planner.py`, `test_elevator.py`, `test_allocation.py` |
-| Integration tests | The whole simulation: requests in, `output.csv` rows out | `tests/test_simulation.py` |
-| Contract checks | The rules the JSON schema cannot check (section 13 of the contract) are checked in code, and each one has a test | `check_config`, `check_requests` in `simulation.py` |
-| Experiments | The same requests run through different methods and settings, to compare numbers (not pass or fail) | section "Experiments" below |
+| בדיקות יחידה | מודול אחד בכל פעם, עם מקרים קטנים שבנינו ידנית. הערכים הצפויים חושבו ביד או נלקחו מהחוזה | `tests/test_motion.py`, `test_route_planner.py`, `test_elevator.py`, `test_allocation.py` |
+| בדיקות אינטגרציה | הסימולציה כולה: בקשות נכנסות, שורות `output.csv` יוצאות | `tests/test_simulation.py`, `test_esp.py` |
+| בדיקות החוזה | הכללים שסכמת ה-JSON לא בודקת (סעיף 13 בחוזה) נבדקים בקוד, ולכל אחד יש בדיקה | `check_config`, `check_requests` ב-`simulation.py` |
+| ניסויים | אותן בקשות מורצות בשיטות והגדרות שונות, כדי להשוות מספרים (לא עובר או נכשל) | פרק "ניסויים" בהמשך |
 
-Run all tests: `python -m unittest discover tests` (currently 111, all passing).
+להרצת כל הבדיקות: `python -m unittest discover tests` (כרגע 115, כולן עוברות).
 
-## Test inventory
+## רשימת הבדיקות
 
-| File | Tests | What it covers |
+| קובץ | מספר | מה הוא בודק |
 |---|---|---|
-| `test_motion.py` | 4 | No movement, a long trip (reaches max speed), a short trip (never reaches it), down equals up |
-| `test_route_planner.py` | 7 | LOOK order: by floor and not by button order, pickup on the way, other direction on the way back, turning at the last request, farthest caller first, a caller behind, no requests |
-| `test_elevator.py` | 13 | The contract's example (pickup 5.10, dropoff 22.22), door dwell time, a call on the way, a call in the other direction, "too late to brake", too many persons, overweight passenger, idle parking (drive with closed doors, a call on the way, a call behind it, fractional position), and that the reported queue is never empty while a passenger is on the way |
-| `test_allocation.py` | 25 | Both algorithms: contract format of the response, only elevators that stop at both floors, no suitable elevator, `src == dst`, equal cost picks the smallest id, unknown elevator. Baseline: nearest, skips an elevator expected to be full. Ours: the example from `allocation-method.md`, no delay when nobody is affected, an elevator moving away, a full elevator, all full, short hop vs. grouping. Model: waiting to inside, dropoff, refused passenger, direction from the queue, older reports ignored |
-| `test_metrics.py` | 13 | The metrics computed from `output.csv`: the contract example, a repeated call counted as one passenger, ids without our suffix convention, a passenger who never arrived, passengers per elevator, an empty file, the file checker (DROPOFF before PICKUP, missing ASSIGN, wrong floor...), and agreement with the simulator's own numbers, also through the csv file |
-| `test_esp.py` | 9 | The ESP32 brain (config, request, contract response, errors returned and not raised), and over a real network connection to a pretend ESP32: request and response, errors, unchanged states not sent again, garbage input, and **a full simulation that gives exactly the same rows as on the PC** |
-| `test_baselines.py` | 12 | The comparison rules (round robin takes turns, least loaded balances, random is the same every run, all answer in the contract format) and the "Shabbat elevator": it stops at every floor up and down, also when it starts at the top, a passenger gets a ride in the right direction, and the allocator picks the elevator that gets there first |
-| `test_simulation.py` | 28 | The contract example end to end, three rows per request, sorted rows, same seed gives the same rows, a full elevator makes a new call with a new id, time measured from the first call, pickup before dropoff, two elevators with different floors, output and GUI file formats, invalid requests, every config rule, idle parking by time of day |
+| `test_motion.py` | 4 | אין תנועה, נסיעה ארוכה (מגיעה למהירות מרבית), נסיעה קצרה (לא מגיעה), למטה לוקח כמו למעלה |
+| `test_route_planner.py` | 7 | סדר LOOK: לפי קומות ולא לפי סדר לחיצות, איסוף בדרך, כיוון הפוך בדרך חזרה, הסתובבות בבקשה האחרונה, הרחוק ביותר קודם, בקשה שנמצאת מאחורי המעלית, אין בקשות |
+| `test_elevator.py` | 13 | דוגמת החוזה (איסוף ב-5.10, הורדה ב-22.22), זמן המתנת הדלת, קריאה בדרך, קריאה בכיוון ההפוך, "מאוחר מדי לבלום", יותר מדי נוסעים, נוסע שעובר את המשקל, חנייה (נסיעה בדלתות סגורות, קריאה בדרך, קריאה מאחורי המעלית, מיקום שברי), ושהתור המדווח אף פעם לא ריק כשנוסע בדרך |
+| `test_allocation.py` | 29 | שתי השיטות: פורמט התשובה לפי החוזה, רק מעליות שעוצרות בשתי הקומות, אין מעלית מתאימה, `src == dst`, עלות שווה בוחרת את ה-id הקטן, מעלית לא מוכרת. בסיס להשוואה: הקרובה, מדלג על מעלית שצפויה להיות מלאה. שלנו: הדוגמה ממסמך השיטה, אין עיכוב כשאף אחד לא מושפע, מעלית שמתרחקת, מעלית מלאה, כולן מלאות, קפיצה קצרה מול קיבוץ. **משקל:** עומס קל לא עוצר את הקרובה, עומס כבד גורם למעלית להיחשב מלאה גם כשיש מעט נוסעים, וגם בלי חיישן (הערכה לפי מספר הנוסעים). המודל: ממתין לפנים, הורדה, נוסע שנדחה, כיוון מהתור, דיווחים ישנים |
+| `test_metrics.py` | 13 | המדדים מתוך `output.csv`: דוגמת החוזה, קריאה חוזרת נספרת כנוסע אחד, מזהים בלי המוסכמה שלנו, נוסע שלא הגיע, נוסעים לכל מעלית, קובץ ריק, בודק הקובץ (הורדה לפני איסוף, `ASSIGN` חסר, קומה שגויה...), והתאמה למספרי הסימולטור עצמו, גם דרך קובץ ה-csv |
+| `test_esp.py` | 9 | המוח של ה-ESP32 (הגדרות, בקשה, תשובה לפי החוזה, שגיאות מוחזרות ולא נזרקות), ובחיבור רשת אמיתי ללוח מדומה: בקשה ותשובה, שגיאות, דיווחים שלא השתנו לא נשלחים שוב, קלט לא תקין, ו**סימולציה מלאה שנותנת בדיוק אותן שורות כמו במחשב** |
+| `test_baselines.py` | 12 | כללי ההשוואה (לסירוגין מתחלק בתור, הכי פחות עמוסה מאזנת, אקראית זהה בכל ריצה, כולם עונים בפורמט החוזה) ו"מעלית שבת": עוצרת בכל קומה למעלה ולמטה, גם כשמתחילה מלמעלה, נוסע מקבל נסיעה בכיוון הנכון, והמקצה בוחר את המעלית שמגיעה קודם |
+| `test_simulation.py` | 28 | דוגמת החוזה מקצה לקצה, שלוש שורות לכל בקשה, שורות ממוינות, אותו seed נותן אותן שורות, מעלית מלאה גורמת לקריאה חדשה עם מזהה חדש, זמן נמדד מהקריאה הראשונה, איסוף לפני הורדה, שתי מעליות עם קומות שונות, פורמט קובצי הפלט וה-GUI, בקשות לא תקינות, כל כללי ההגדרות, חנייה לפי שעה |
 
-## Edge cases we test on purpose
-- **No elevator serves the trip** (floors do not match): a clear error.
-- **Equal cost:** always the smaller id, so the same state gives the same decision.
-- **A full elevator:** avoided when another has room; if all are full, we still answer.
-- **A refused passenger:** a new request id, linked to the first one, measured from the first call.
-- **A call while the elevator is parked or driving to park:** it is served, even when it is behind the elevator (the elevator cannot turn around in mid-trip).
-- **Old state reports** are ignored.
-- **Same seed, same result,** so any comparison between algorithms is fair.
+## מקרי קצה שבדקנו בכוונה
+- **אין מעלית שמשרתת את הנסיעה** (הקומות לא מתאימות): הודעת שגיאה ברורה.
+- **עלות שווה:** תמיד ה-id הקטן, כדי שאותו מצב ייתן תמיד אותה החלטה.
+- **מעלית מלאה:** נמנעים ממנה כשיש אחרת עם מקום. אם כולן מלאות, עדיין עונים.
+- **נוסע שנדחה:** מזהה בקשה חדש, מקושר לראשון, נמדד מהקריאה הראשונה.
+- **קריאה בזמן שהמעלית בחנייה או בדרך לחנייה:** היא מטופלת, גם כשהיא מאחורי המעלית (מעלית לא יכולה להסתובב באמצע נסיעה).
+- **דיווחי מצב ישנים** לא נספרים.
+- **אותו seed, אותה תוצאה,** כדי שכל השוואה בין אלגוריתמים תהיה הוגנת.
+- **משקל:** עומס כבד גורם למעלית להיחשב מלאה גם כשמספר הנוסעים נמוך.
 
-## Experiments
-These are not pass or fail tests. We ran them to decide things and to check that our method is better. Numbers are in seconds, averaged over passengers.
+## ניסויים
+אלה לא בדיקות של עובר או נכשל. הרצנו אותם כדי להחליט החלטות ולוודא שהשיטה שלנו טובה יותר. המספרים בשניות, ממוצע על הנוסעים.
 
-Experiments 1 to 3 were run on an earlier version of the simulator, before the two fixes listed at the end of this section. The conclusions held, but the exact numbers moved a little (experiments 4 and 5 were rerun after the fixes).
+ניסויים 1 עד 3 הורצו על גרסה מוקדמת של הסימולטור, לפני התיקונים שמפורטים בסוף הפרק. המסקנות נשארו, אבל המספרים המדויקים זזו מעט. הניסויים 4 עד 10 הורצו על הגרסה הסופית.
 
-### 1. Is the baseline "nearest" enough?
-Original example traffic (10 arrivals per minute at the peaks, 601 passengers):
+### 1. האם שיטת "המעלית הקרובה" מספיקה?
+עומס הדוגמה המקורי (10 הגעות בדקה בשיאים, 601 נוסעים):
 
-| Method | Repeated calls | Avg wait | Avg total |
+| שיטה | קריאות חוזרות | המתנה ממוצעת | זמן כולל ממוצע |
 |---|---|---|---|
-| Nearest | 1347 | 968 | 1048 |
-| Ours | 113 | 144 | 200 |
+| הקרובה | 1347 | 968 | 1048 |
+| שלנו | 113 | 144 | 200 |
 
-Both were far too slow, because the traffic was more than two elevators can carry (the elevators could not keep up and queues grew). **Decision:** lower the example traffic in `settings.py` (4 arrivals per minute at the peaks, 2 in the regular period).
+שתיהן היו איטיות מדי, כי העומס היה גדול ממה ששתי מעליות מסוגלות לשאת (המעליות לא הדביקו והתורים גדלו). **החלטה:** להוריד את עומס הדוגמה ב-`settings.py` (4 הגעות בדקה בשיאים ו-2 בתקופה הרגילה).
 
-### 2. Why were there repeated calls?
-All 113 refusals were because the elevator was full by number of persons (never by weight). The baseline sent passengers to elevators that were already full. **Decision:** the baseline now skips an elevator that is expected to be full, as the problem definition says.
+### 2. למה היו קריאות חוזרות?
+כל 113 הדחיות היו בגלל שהמעלית הייתה מלאה במספר נוסעים (אף פעם לא במשקל). שיטת הבסיס שלחה נוסעים למעליות שכבר היו מלאות. **החלטה:** שיטת הבסיס מדלגת עכשיו על מעלית שצפויה להיות מלאה, כמו שכתוב בהגדרת הבעיה.
 
-| Method (231 requests) | Repeated calls | Avg wait | Avg total |
+| שיטה (231 בקשות) | קריאות חוזרות | המתנה ממוצעת | זמן כולל ממוצע |
 |---|---|---|---|
-| Nearest, before the fix | 43 | 120.2 | 177.7 |
-| Nearest, after the fix | 3 | 61.9 | 105.2 |
-| Ours | 0 | 40.2 | 73.5 |
+| הקרובה, לפני התיקון | 43 | 120.2 | 177.7 |
+| הקרובה, אחרי התיקון | 3 | 61.9 | 105.2 |
+| שלנו | 0 | 40.2 | 73.5 |
 
-### 3. Heavier traffic (7 arrivals per minute at the peaks, 368 requests)
-Measured before the baseline fix above:
+### 3. עומס כבד יותר (7 הגעות בדקה בשיאים, 368 בקשות)
+נמדד לפני התיקון של שיטת הבסיס שלמעלה:
 
-| Method | Repeated calls | Avg wait | Avg total |
+| שיטה | קריאות חוזרות | המתנה ממוצעת | זמן כולל ממוצע |
 |---|---|---|---|
-| Nearest | 314 | 332.5 | 403.6 |
-| Ours | 4 | 61.9 | 102.6 |
+| הקרובה | 314 | 332.5 | 403.6 |
+| שלנו | 4 | 61.9 | 102.6 |
 
-Our method stays stable when the building is busy.
+השיטה שלנו נשארת יציבה כשהבניין עמוס.
 
-### 4. Does idle parking help?
-We tried it: after 5 seconds with nothing to do, E1 goes to the lobby in the morning and to the middle of the upper half in the evening. E2 stays. Average of 4 seeds (about 260 requests each):
+### 4. האם חנייה של מעלית פנויה עוזרת?
+ניסינו: אחרי 5 שניות בלי מה לעשות, E1 נוסעת ללובי בבוקר ולאמצע החצי העליון בערב. E2 נשארת. ממוצע על 4 seeds (כ-260 בקשות כל אחד):
 
-| Method | Parking | Avg wait | Avg total |
+| שיטה | חנייה | המתנה ממוצעת | זמן כולל ממוצע |
 |---|---|---|---|
-| Nearest | off | 60.2 | 101.2 |
-| Nearest | on | 59.8 | 100.2 |
-| Ours | off | 40.6 | 71.4 |
-| Ours | on | 41.0 | 71.7 |
+| הקרובה | כבויה | 60.8 | 101.2 |
+| הקרובה | פועלת | 60.3 | 100.4 |
+| שלנו | כבויה | 41.5 | 72.4 |
+| שלנו | פועלת | 41.0 | 71.7 |
 
-**Result: it did not help** (under one second either way, and very slightly worse for our method). Probably because during the peaks the elevators are almost never idle. We kept it as a realistic behavior, switchable in `settings.py`, and report that it made no difference.
+**התוצאה: זה לא עזר** (ההבדל פחות משנייה לכל כיוון). כנראה כי בשעות השיא המעליות כמעט אף פעם לא פנויות. השארנו את זה כהתנהגות ריאליסטית שאפשר לכבות ב-`settings.py`, ואנחנו מדווחים שזה לא שינה.
 
-### 5. Is our method better on more than one run?
-Total time, 4 different seeds:
+### 5. האם השיטה שלנו טובה יותר ביותר מריצה אחת?
+זמן כולל, 4 seeds שונים (חנייה פועלת):
 
-| Seed | 1 | 2 | 3 | 4 | Average |
+| Seed | 1 | 2 | 3 | 4 | ממוצע |
 |---|---|---|---|---|---|
-| Nearest | 100.8 | 102.5 | 97.7 | 99.8 | 100.2 |
-| Ours | 69.3 | 74.7 | 71.4 | 71.4 | 71.7 |
+| הקרובה | 100.2 | 102.5 | 97.2 | 101.6 | 100.4 |
+| שלנו | 69.3 | 74.7 | 71.4 | 71.4 | 71.7 |
 
-Better on every seed, by about 28% (parking on; with parking off the numbers are almost the same).
+טובה יותר בכל seed, בכ-29% (עם חנייה כבויה המספרים כמעט זהים).
 
-### 6. Does it avoid delaying passengers for a short hop?
-E1 is at floor 3 going up with two passengers to floor 20. E2 is idle at floor 10. A new passenger wants 5 to 6.
+### 6. האם היא נמנעת מלעכב נוסעים בשביל קפיצה קצרה?
+שתי מעליות שעוצרות בכל הקומות. E1 בקומה 3 עולה עם שני נוסעים לקומה 20. E2 פנויה בקומה 10. נוסע חדש רוצה מקומה 5 לקומה 6.
 
-| Method | Chooses | Why |
+| שיטה | בוחרת | למה |
 |---|---|---|
-| Nearest | E1 | It is closer |
-| Ours | E2 | Cost E1 = 64 s (two passengers delayed by the stops), cost E2 = 23 s |
+| הקרובה | E1 | היא קרובה יותר |
+| שלנו | E2 | עלות E1 = 64 שניות (שני נוסעים מתעכבים בגלל העצירות), עלות E2 = 23 שניות |
 
-If E2 is far away (floor 55), a passenger going 5 to 20 is given to E1, because it shares E1's last stop and adds only one stop. Both cases are tests in `test_allocation.py`.
+אם E2 רחוקה מאוד (קומה 55), נוסע שנוסע מ-5 ל-20 ישובץ ל-E1, כי הוא חולק איתה את העצירה האחרונה ומוסיף עצירה אחת בלבד. שני המקרים הם בדיקות ב-`test_allocation.py`.
 
-### 7. Is our method really the best? More rules, and different buildings
-We compared it with five other ways to choose an elevator, in three buildings, on 3 seeds (`python simulator/experiments.py`, full tables in [experiments.md](experiments.md)). The other rules are: **round robin** (the elevators in turn), **least loaded** (the one with the fewest passengers), **random**, and a **Shabbat elevator** (the elevators ignore the requests, and go up and down stopping at every floor). Average total time in seconds, idle parking off:
+### 7. האם השיטה שלנו באמת הכי טובה? עוד כללים ומבנים שונים
+השווינו אותה לחמש דרכים אחרות לבחור מעלית, בשלושה מבנים, על 3 seeds (`python simulator/experiments.py`, הטבלאות המלאות ב-[experiments.md](experiments.md)). הכללים האחרים: **לסירוגין** (round robin: המעליות בתור), **הכי פחות עמוסה** (זו עם הכי מעט נוסעים), **אקראית**, ו**מעלית שבת** (המעליות מתעלמות מהבקשות, עולות ויורדות ועוצרות בכל קומה). זמן כולל ממוצע בשניות, חנייה כבויה:
 
-| Rule | Example building | Two identical elevators | One fast, one slow |
+| כלל | מבנה הדוגמה | שתי מעליות זהות | מעלית מהירה ואיטית |
 |---|---|---|---|
-| **Lowest added time (ours)** | **71.9** | **70.1** | **65.6** |
-| Nearest elevator (baseline) | 101.6 | 82.8 | 97.1 |
-| Least loaded | 80.2 | 85.6 | 93.3 |
-| Round robin | 123.1 | 88.0 | 103.1 |
-| Random | 125.4 | 92.1 | 107.8 |
-| Shabbat elevator | 490.5 | 520.7 | 463.6 |
+| **תוספת הזמן הנמוכה ביותר (שלנו)** | **73.3** | **70.8** | **65.6** |
+| המעלית הקרובה (בסיס) | 101.1 | 83.4 | 95.5 |
+| הכי פחות עמוסה | 80.2 | 85.6 | 93.3 |
+| לסירוגין | 123.1 | 88.0 | 103.1 |
+| אקראית | 125.4 | 92.1 | 107.8 |
+| מעלית שבת | 490.5 | 520.7 | 463.6 |
 
-Ours is the fastest in all three buildings: 10%, 15% and 30% faster than the best of the other rules. The gap is largest with one fast and one slow elevator, because our method knows each elevator's speed (it estimates the time with that elevator's own motion), while the simple rules treat them as equal. The Shabbat elevator is 5 to 8 times slower, because a passenger waits for the elevator to come around, and it fills up on the way (many repeated calls).
+השיטה שלנו המהירה ביותר בשלושת המבנים: ב-9%, 15% ו-30% מהטובה ביותר מבין האחרות. הפער הגדול ביותר הוא כשיש מעלית מהירה ומעלית איטית, כי השיטה שלנו מכירה את המהירות של כל מעלית (היא מעריכה את הזמן לפי התנועה של אותה מעלית), בעוד הכללים הפשוטים מתייחסים אליהן כשוות. מעלית השבת איטית פי 5 עד 8, כי נוסע מחכה שהמעלית תסתובב אליו, והיא מתמלאת בדרך (הרבה קריאות חוזרות).
 
-### 8. Can we make our method faster by tuning its cost?
-Our cost is the new passenger's time plus the delay to the others. We tried giving the delay more weight (alpha) and a penalty for every new stop (beta, in seconds), to account for passengers who have not called yet (`python simulator/tune_cost.py`; 3 seeds, example building, idle parking off):
+### 8. האם אפשר להאיץ את השיטה שלנו בכוונון העלות?
+העלות שלנו היא זמן הנוסע החדש ועוד העיכוב לאחרים. ניסינו לתת לעיכוב משקל גדול יותר (alpha) ולהוסיף קנס על כל עצירה חדשה (beta, בשניות), כדי להתחשב בנוסעים שעוד לא קראו (`python simulator/tune_cost.py`; 3 seeds, מבנה הדוגמה, חנייה כבויה):
 
-| alpha | beta | Avg total time |
+| alpha | beta | זמן כולל ממוצע |
 |---|---|---|
-| 1.0 | 0 (our method now) | 71.9 |
-| 1.5 | 0 | 72.5 |
-| 2.0 | 0 | 72.7 |
-| 1.0 | 5 | 71.2 |
+| 1.0 | 0 (השיטה כרגע) | 73.3 |
+| 1.5 | 0 | 73.9 |
+| 2.0 | 0 | 73.7 |
+| 1.0 | 5 | 72.6 |
 | 1.0 | 10 | 71.4 |
-| 1.5 | 5 | 71.8 |
+| 1.5 | 5 | 73.3 |
 | 2.0 | 10 | 71.7 |
 
-**Result: it did not help.** Every version is within 1% of the others, which is within the noise between seeds. We kept the simple formula. Bigger gains would need a different kind of idea, not a different weight.
+**התוצאה: אין שיפור משכנע.** ההבדלים הם עד כ-3%, והזמן של אותה שיטה משתנה בין seeds ב-4 עד 7 שניות (למשל 68 עד 77). עם 3 seeds זה לא מספיק כדי להסיק שקנס על עצירות עוזר. השארנו את הנוסחה הפשוטה. כדי להגיע לשיפור גדול יותר נצטרך סוג אחר של רעיון, לא משקל אחר.
 
-### 9. Does it matter how many elevators there are?
-We ran four of the rules with 2, 3 and 4 identical elevators (`python simulator/more_elevators.py`; 2 seeds, idle parking off). Average total time in seconds:
+### 9. האם משנה כמה מעליות יש?
+הרצנו ארבעה כללים עם 2, 3 ו-4 מעליות זהות (`python simulator/more_elevators.py`; 2 seeds, חנייה כבויה). זמן כולל ממוצע בשניות:
 
-| Elevators | Nearest | Least loaded | Round robin | **Ours** | Ours against the best other |
+| מעליות | הקרובה | הכי פחות עמוסה | לסירוגין | **שלנו** | שלנו מול הטובה מבין האחרות |
 |---|---|---|---|---|---|
-| 2 | 84.1 | 84.4 | 88.2 | **70.1** | 17% faster |
-| 3 | 67.4 | 62.4 | 62.7 | **47.7** | 24% faster |
-| 4 | 68.1 | 49.8 | 51.5 | **40.3** | 19% faster |
+| 2 | 84.3 | 84.4 | 88.2 | **71.2** | מהירה ב-16% |
+| 3 | 67.7 | 62.4 | 62.7 | **47.7** | מהירה ב-24% |
+| 4 | 68.1 | 49.8 | 51.5 | **40.3** | מהירה ב-19% |
 
-**Result:** more elevators make everyone faster, but our method stays the best, by a similar margin (17% to 24%). So the number of elevators in the example (2) is not critical for the conclusion.
+**התוצאה:** יותר מעליות מזרזות את כולם, אבל השיטה שלנו נשארת הטובה ביותר, בפער דומה (16% עד 24%). לכן מספר המעליות בדוגמה (2) לא משפיע על המסקנה.
 
-### 10. Does the ESP32 give the same answers as the PC?
-We ran the whole simulation twice, once with the algorithm on the PC and once asking a pretend ESP32 over a real network connection (the same server code the board runs). The output rows are **identical**: 232 requests answered, same result. This is also a test (`test_esp.py`).
+### 10. האם ה-ESP32 נותן אותן תשובות כמו המחשב?
+הרצנו את כל הסימולציה פעמיים: פעם עם האלגוריתם במחשב, ופעם כשהוא נשאל דרך חיבור רשת אמיתי ללוח מדומה (אותו קוד שרת שרץ על הלוח). השורות בפלט **זהות**: 232 בקשות נענו, אותה תוצאה. זו גם בדיקה אוטומטית (`test_esp.py`).
 
-### Problems that testing found
-- **A passenger disappeared from the algorithm's memory.** While a passenger walks into the elevator they are on neither the waiting list nor the inside list, so the elevator reported an empty queue for a moment, and the algorithm forgot them. We found it because the ESP32 run (which skips repeated reports) disagreed with the PC run, and the ESP32 was the one that was right. **Fix:** the report now includes the person walking in, and the person count too.
-- **The direction depended on history.** The same report (floor 7, queue [7, 13]) gave a different direction depending on earlier reports. **Fix:** the direction is decided from the current report only, so a lost report or a restarted board gives the same answer.
-- **Endless repeated calls:** a refused passenger called again at once, to the same full elevator with its doors still open, and was refused again and again. **Fix:** the new call is sent only after the doors close.
-- **Cropped GUI panel:** the left panel was measured before the right one was added. **Fix:** measure after the page is built and when the window changes size.
-- **Boarding time:** the contract example (5.10 and 22.22) only matches when the boarding time has no randomness, so that test uses `std = 0`.
+### בעיות שהבדיקות חשפו
+- **נוסע "נעלם" מהזיכרון של האלגוריתם.** בזמן שנוסע נכנס למעלית הוא לא ברשימת הממתינים ולא ברשימת הנמצאים בפנים, ולכן המעלית דיווחה לרגע על תור ריק, והאלגוריתם שכח אותו. גילינו זאת כי הריצה על ה-ESP32 (שמדלגת על דיווחים חוזרים) לא התאימה לריצה במחשב, וה-ESP32 היה זה שצדק. **תיקון:** הדיווח כולל עכשיו גם את מי שנכנס, וגם את ספירת האנשים.
+- **הכיוון היה תלוי בהיסטוריה.** אותו דיווח (קומה 7, תור [7, 13]) נתן כיוון שונה לפי דיווחים קודמים. **תיקון:** הכיוון נקבע מהדיווח הנוכחי בלבד, כך שדיווח שאבד או לוח שהופעל מחדש נותנים אותה תשובה.
+- **קריאות חוזרות בלי סוף:** נוסע שנדחה קרא שוב מיד, לאותה מעלית מלאה עם דלתות פתוחות, ונדחה שוב ושוב. **תיקון:** הקריאה החדשה נשלחת רק אחרי שהדלתות נסגרו.
+- **פאנל חתוך ב-GUI:** הפאנל השמאלי נמדד לפני שהימני נוסף. **תיקון:** מודדים אחרי שהדף נבנה ובכל שינוי גודל חלון.
+- **זמן כניסה:** דוגמת החוזה (5.10 ו-22.22) מתאימה רק כשלזמן הכניסה אין אקראיות, ולכן הבדיקה משתמשת ב-`std = 0`.
 
-## Not tested yet, and known limits
-- **Physical ESP32:** the algorithm ran on MicroPython v1.21.0 in the Wokwi online simulator, and gave the same three decisions as on the PC. But the WiFi server (`main.py`, `server.py`) was tested only against a pretend board on the PC, and nothing has run on a physical board.
-- **The GUI** is checked by looking at screenshots, not by automatic tests.
-- **One traffic pattern,** and one building height. We tried 2, 3 and 4 elevators, and a fast and a slow one, but not other building sizes.
-- **The algorithm's estimate** treats a moving elevator as if it started from rest at its last reported floor, and uses the mean boarding time. It is an estimate, so the choice is not always the best one.
-- **Ideas we did not test:** holding the doors at the lobby to fill the elevator; predicting the next requests from the time of day; parking E2 as well; a smarter parking floor; elevators that serve only some floors (we decided all elevators serve all floors, and let the algorithm decide).
+## מה עוד לא נבדק, ומגבלות ידועות
+- **ESP32 פיזי:** האלגוריתם רץ על MicroPython גרסה 1.21.0 בסימולטור Wokwi והחליט אותן שלוש החלטות כמו במחשב. אבל שרת ה-WiFi (`main.py`, `server.py`) נבדק רק מול לוח מדומה על המחשב, ושום דבר לא רץ על לוח פיזי.
+- **ה-GUI** נבדק בצילומי מסך ולא בבדיקות אוטומטיות.
+- **דפוס תנועה אחד,** וגובה בניין אחד. ניסינו 2, 3 ו-4 מעליות, ומעלית מהירה ואיטית, אבל לא גדלי בניין אחרים.
+- **האומדן של האלגוריתם** מתייחס למעלית בתנועה כאילו התחילה מעמידה בקומה האחרונה שדווחה, ומשתמש בזמן הכניסה הממוצע ובהנחה של 75 ק״ג לנוסע. זה אומדן, ולכן הבחירה לא תמיד הטובה ביותר.
+- **משקל:** משקלי הנוסעים אקראיים (ממוצע 70 ק״ג), בלי ילדים. לכן המשקל כמעט אף פעם לא מכריע לפני מספר הנוסעים. בדקנו את הלוגיקה בבדיקות יחידה, אבל לא בניסוי עם נוסעים קלים וכבדים מאוד.
+- **רעיונות שלא בדקנו:** החזקת דלתות בלובי כדי למלא את המעלית; חיזוי הבקשות הבאות לפי שעה ביום; חנייה גם ל-E2; קומת חנייה חכמה יותר; מעליות שמשרתות רק חלק מהקומות (החלטנו שכל המעליות משרתות את כל הקומות, והאלגוריתם מחליט).

@@ -1,66 +1,66 @@
-# The ESP32 part
+# חלק ה-ESP32
 
-The allocation algorithm runs on an ESP32 (a small board with WiFi, programmed in MicroPython). The simulator on the PC sends it each request (from floor, to floor, plus what the elevators are doing), and the board answers with the elevator to use.
+אלגוריתם ההקצאה רץ על ESP32 (לוח קטן עם WiFi שמתכנתים ב-MicroPython). הסימולטור במחשב שולח לו כל בקשה (מקומה, לקומה, ומה המעליות עושות), והלוח עונה באיזו מעלית להשתמש.
 
 ```
-PC: simulation.py  --WiFi, one JSON line per message-->  ESP32: server.py -> node.py -> allocation.py
-                   <---------- the chosen elevator -----
+מחשב: simulation.py  --WiFi, שורת JSON להודעה-->  ESP32: server.py -> node.py -> allocation.py
+                     <---------- המעלית שנבחרה -----
 ```
 
-## The files
+## הקבצים
 
-| File | Where it runs | What it does |
+| קובץ | איפה רץ | מה הוא עושה |
 |---|---|---|
-| `node.py` | board and PC | Receives a message (dict), runs the algorithm, returns a dict. No network inside, so it is easy to test |
-| `server.py` | board and PC | A small TCP server: one JSON message per line in, one line out |
-| `main.py` | board | Connects to your WiFi and starts the server |
-| `wifi_config.example.py` | board | Copy to `wifi_config.py` and fill in your WiFi name and password. Never commit it |
-| `wokwi_main.py` | online simulator | Everything in one file, made by `make_wokwi_file.py`. Paste it as `main.py` in Wokwi |
-| `demo.py` | board or online simulator | A demo with no network: prints the decisions for a few requests |
-| `../simulator/esp_link.py` | PC | `RemoteAllocator`: the simulation uses it instead of the local algorithm |
+| `node.py` | לוח ומחשב | מקבל הודעה (מילון), מריץ את האלגוריתם ומחזיר מילון. אין בו רשת, ולכן קל לבדוק אותו |
+| `server.py` | לוח ומחשב | שרת TCP קטן: הודעת JSON אחת בשורה נכנסת, שורה אחת יוצאת |
+| `main.py` | לוח | מתחבר ל-WiFi שלך ומפעיל את השרת |
+| `wifi_config.example.py` | לוח | מעתיקים ל-`wifi_config.py` וממלאים שם וסיסמה של ה-WiFi. אף פעם לא מעלים אותו ל-git |
+| `wokwi_main.py` | סימולטור אונליין | הכול בקובץ אחד, נוצר על ידי `make_wokwi_file.py`. מדביקים אותו כ-`main.py` ב-Wokwi |
+| `demo.py` | לוח או סימולטור אונליין | דמו בלי רשת: מדפיס את ההחלטות לכמה בקשות |
+| `../simulator/esp_link.py` | מחשב | `RemoteAllocator`: הסימולציה משתמשת בו במקום באלגוריתם המקומי |
 
-The board also needs three files from `simulator/`: `allocation.py`, `motion.py`, `route_planner.py`. They are the same files the PC uses, so the board makes the same decisions.
+הלוח צריך גם שלושה קבצים מ-`simulator/`: `allocation.py`, `motion.py`, `route_planner.py`. אלה אותם קבצים שהמחשב משתמש בהם, ולכן הלוח מחליט בדיוק אותן החלטות.
 
-## Messages (our own addition; the contract has no message format for a device)
+## ההודעות (תוספת שלנו: בחוזה אין פורמט הודעות למכשיר)
 ```
-PC -> board  {"type": "config", "algorithm": "lowest", "door_dwell_s": 3.0, "config": <SimulationConfig>}
-board -> PC  {"type": "ok"}
-PC -> board  {"type": "request", "states": [<ElevatorState>, ...], "request": <Request>}
-board -> PC  {"type": "response", "request_id": "R1", "elevator_id": "E1"}
-board -> PC  {"type": "error", "message": "..."}
+מחשב -> לוח   {"type": "config", "algorithm": "lowest", "door_dwell_s": 3.0, "config": <SimulationConfig>}
+לוח -> מחשב   {"type": "ok"}
+מחשב -> לוח   {"type": "request", "states": [<ElevatorState>, ...], "request": <Request>}
+לוח -> מחשב   {"type": "response", "request_id": "R1", "elevator_id": "E1"}
+לוח -> מחשב   {"type": "error", "message": "..."}
 ```
-The `states` are only the reports that changed since the last request, so a request costs one round trip. The reply is a contract `Response` (plus `type`).
+ב-`states` נשלחים רק הדיווחים שהשתנו מאז הבקשה הקודמת, ולכן כל בקשה עולה הלוך-חזור אחד. התשובה היא `Response` של החוזה (בתוספת `type`).
 
-## 1. Try it right now, with no board (a pretend ESP32 on the PC)
-Terminal 1:
+## 1. לנסות עכשיו, בלי לוח (ESP32 מדומה על המחשב)
+חלון טרמינל 1:
 ```
 python esp32/server.py
 ```
-Terminal 2:
+חלון טרמינל 2:
 ```
 python simulator/simulation.py --esp 127.0.0.1:8266
 ```
-At the end it prints `Same result as on the PC: True`.
+בסוף מודפס `Same result as on the PC: True`.
 
-## 2. The free online simulator (no board needed)
-Wokwi (https://wokwi.com) simulates an ESP32 in the browser. It runs in the cloud, so your PC cannot connect to it, but it is good for showing the algorithm running on an ESP32 with MicroPython. (The steps are from memory and the site may look a little different.)
-1. Go to https://wokwi.com, choose a new ESP32 project with MicroPython.
-2. Open `esp32/wokwi_main.py` from this repo (it is the whole algorithm and the demo in one file), copy all of it, and paste it into the `main.py` tab in Wokwi, replacing what is there.
-3. Press the green play button. The console under the code prints the decision for each request.
-(If you change the algorithm, run `python esp32/make_wokwi_file.py` to rebuild that file.)
+## 2. הסימולטור החינמי באינטרנט (בלי לוח)
+Wokwi (https://wokwi.com) מדמה ESP32 בדפדפן. הוא רץ בענן, ולכן המחשב שלך לא יכול להתחבר אליו (חיבור כזה דורש מנוי בתשלום), אבל הוא מצוין להראות את האלגוריתם רץ על ESP32 עם MicroPython.
+1. נכנסים ל-https://wokwi.com, בוחרים ESP32 ופרויקט MicroPython (למשל "MicroPython OLED Display" מהפרויקטים המומלצים).
+2. פותחים את הקובץ `esp32/wokwi_main.py` מתיקיית הפרויקט (זה האלגוריתם והדמו בקובץ אחד), מעתיקים את כולו (`Ctrl+A`, `Ctrl+C`), ומדביקים בלשונית `main.py` ב-Wokwi במקום מה שיש שם.
+3. לוחצים על כפתור ה-Play הירוק. בקונסולה שמתחת לקוד מודפסת ההחלטה לכל בקשה.
+(אם משנים את האלגוריתם, מריצים `python esp32/make_wokwi_file.py` כדי לבנות מחדש את הקובץ.)
 
-This is how it looked when we ran it. The black window at the bottom right is the board's console: MicroPython v1.21.0 on an ESP32, and the decision for each of the three requests (R1 to E2, R2 to E1, R3 to E2), the same as on the PC.
+כך זה נראה כשהרצנו: החלון השחור בצד ימין למטה הוא הקונסולה של הלוח. כתוב בו MicroPython v1.21.0 על ESP32, וההחלטה לכל אחת מהבקשות (R1 ל-E2, R2 ל-E1, R3 ל-E2), זהה לזו במחשב.
 
-![The algorithm running on an ESP32 with MicroPython in the Wokwi simulator](../docs/images/wokwi-esp32-run.png)
+![האלגוריתם רץ על ESP32 עם MicroPython בסימולטור Wokwi](../docs/images/wokwi-esp32-run.png)
 
-## 3. A real ESP32 (when you have one)
-1. Install MicroPython on the board (https://micropython.org/download/ESP32_GENERIC/), and a tool to copy files, for example Thonny or `mpremote`.
-2. Copy `wifi_config.example.py` to `wifi_config.py` and fill in your WiFi.
-3. Copy to the board: `main.py`, `wifi_config.py`, `node.py`, `server.py`, and from `simulator/`: `allocation.py`, `motion.py`, `route_planner.py`.
-4. Reset the board. It prints its address, for example `192.168.1.50`.
-5. On the PC (on the same WiFi): `python simulator/simulation.py --esp 192.168.1.50:8266`
+## 3. ESP32 אמיתי (כשיהיה לוח)
+1. מתקינים MicroPython על הלוח (https://micropython.org/download/ESP32_GENERIC/), וכלי להעתקת קבצים, למשל Thonny או `mpremote`.
+2. מעתיקים את `wifi_config.example.py` ל-`wifi_config.py` וממלאים את ה-WiFi שלך.
+3. מעתיקים ללוח: `main.py`, `wifi_config.py`, `node.py`, `server.py`, ומתוך `simulator/`: `allocation.py`, `motion.py`, `route_planner.py`.
+4. מאפסים את הלוח. הוא מדפיס את הכתובת שלו, למשל `192.168.1.50`.
+5. במחשב (על אותו WiFi): `python simulator/simulation.py --esp 192.168.1.50:8266`
 
-## What was tested, and what was not
-- **Tested:** the messages, the server and the client over a real network connection to a pretend board, and that a whole simulation gives exactly the same rows as running the algorithm on the PC (`tests/test_esp.py`).
-- **Run on MicroPython:** the demo (`wokwi_main.py`) ran on MicroPython v1.21.0 in the Wokwi simulator and gave the same decisions as the PC (R1 to E2, R2 to E1, R3 to E2).
-- **Not tested:** a physical board, and the WiFi server (`main.py`, `server.py`) on MicroPython. If something fails there, the first suspects are a missing file, WiFi settings, or memory.
+## מה נבדק ומה לא
+- **רץ על MicroPython:** הדמו (`wokwi_main.py`) רץ על MicroPython גרסה 1.21.0 בסימולטור Wokwi והחליט אותן החלטות כמו במחשב (R1 ל-E2, R2 ל-E1, R3 ל-E2).
+- **נבדק אוטומטית:** ההודעות, השרת והלקוח בחיבור רשת אמיתי ללוח מדומה על המחשב, ושסימולציה שלמה נותנת בדיוק אותן שורות כמו כשהאלגוריתם רץ במחשב (`tests/test_esp.py`).
+- **לא נבדק:** לוח פיזי, ושרת ה-WiFi (`main.py`, `server.py`) על MicroPython. אם משהו נכשל שם, החשודים הראשונים הם קובץ חסר, הגדרות ה-WiFi או זיכרון.

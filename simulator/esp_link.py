@@ -20,7 +20,7 @@ class RemoteAllocator:
                  door_dwell_s=settings.DOOR_DWELL_S, timeout_s=10):
         self._socket = socket.create_connection((host, port), timeout=timeout_s)
         self._reader = self._socket.makefile("r", encoding="utf-8", newline="\n")
-        self._last_seen = {}       # elevator_id -> (floor, queue, persons)
+        self._last_seen = {}       # elevator_id -> (floor, queue, persons, load_kg)
         self._pending = {}         # elevator_id -> the latest changed state
         self.requests_sent = 0
         reply = self._ask({"type": "config", "algorithm": algorithm,
@@ -29,7 +29,7 @@ class RemoteAllocator:
             raise RuntimeError("the ESP32 refused the config: " + str(reply))
 
     def update_state(self, state):
-        key = (state["floor"], tuple(state["queue"]), state.get("persons"))
+        key = (state["floor"], tuple(state["queue"]), state.get("persons"), state.get("load_kg"))
         if self._last_seen.get(state["elevator_id"]) != key:
             self._last_seen[state["elevator_id"]] = key
             self._pending[state["elevator_id"]] = state

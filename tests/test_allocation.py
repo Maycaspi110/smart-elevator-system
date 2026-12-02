@@ -191,6 +191,41 @@ class TestSmartChoice(unittest.TestCase):
         self.assertEqual(a.allocate(request("R1", 5, 6))["elevator_id"], "E2")
 
 
+class TestWeight(unittest.TestCase):
+    """Both limits count: the number of persons and the weight."""
+
+    def two(self, cls, e1_load, e1_max_weight=1000):
+        # E1 is near the passenger with one person inside; E2 is very far
+        a = cls(config(dict(elevator("E1", {"min": 0, "max": 60}, 5), max_weight_kg=e1_max_weight),
+                       elevator("E2", {"min": 0, "max": 60}, 60)))
+        put_inside(a, "E1", [30])
+        s = state("E1", 5, [30], persons=1)
+        if e1_load is not None:
+            s["load_kg"] = e1_load
+        a.update_state(s)
+        return a
+
+    def test_a_light_load_does_not_stop_the_nearer_elevator(self):
+        self.assertEqual(self.two(LowestAddedTime, 75).allocate(request("R1", 6, 20))["elevator_id"], "E1")
+
+    def test_a_heavy_load_makes_the_elevator_count_as_full(self):
+        # one person, but 960 kg inside: one more passenger (assumed 75 kg) would pass 1000 kg
+        self.assertEqual(self.two(LowestAddedTime, 960).allocate(request("R1", 6, 20))["elevator_id"], "E2")
+
+    def test_the_baseline_also_skips_an_elevator_that_would_be_overloaded(self):
+        self.assertEqual(self.two(NearestElevator, 75).allocate(request("R1", 6, 20))["elevator_id"], "E1")
+        self.assertEqual(self.two(NearestElevator, 960).allocate(request("R1", 6, 20))["elevator_id"], "E2")
+
+    def test_without_a_weight_sensor_the_weight_is_guessed_from_the_persons(self):
+        # 1 person is guessed to be 75 kg, so one more (150 kg) still fits in 150 kg
+        self.assertEqual(self.two(LowestAddedTime, None, 150).allocate(request("R1", 6, 20))["elevator_id"], "E1")
+        # with 2 persons inside (150 kg) there is no room for another one
+        a = self.two(LowestAddedTime, None, 150)
+        put_inside(a, "E1", [30, 30])
+        a.update_state(state("E1", 5, [30], time_s=2.0, persons=2))
+        self.assertEqual(a.allocate(request("R2", 6, 20))["elevator_id"], "E2")
+
+
 class TestModelFromReports(unittest.TestCase):
     def setUp(self):
         self.a = LowestAddedTime(config(elevator("E1", {"min": 0, "max": 20}, 0)))
