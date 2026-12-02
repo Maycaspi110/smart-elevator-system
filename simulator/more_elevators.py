@@ -33,8 +33,8 @@ def main():
             run_config["seed"] = seed
             requests = RequestGenerator(run_config).generate()
             for rule in RULES:
-                cls, sweep = ALL[rule]
-                sim = S.Simulation(run_config, requests, cls(run_config), parking={}, sweep=sweep)
+                cls = ALL[rule]
+                sim = S.Simulation(run_config, requests, cls(run_config), parking={})
                 sim.run()
                 results[rule].append(sim.summary())
         for rule in RULES:

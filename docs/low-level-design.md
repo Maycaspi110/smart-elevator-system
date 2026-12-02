@@ -1,8 +1,8 @@
-# תכנון נמוך
+# Low-Level Design
 
-הקבצים נמצאים ב-`simulator/` (הקוד והערות הקוד באנגלית, כמקובל). הנתונים שעוברים בין הרכיבים לפי [CONTRACT.md](CONTRACT.md).
+The files are in `simulator/` (code and code comments are in English, as usual). The data passed between components follows [CONTRACT.md](CONTRACT.md).
 
-## מחלקות עיקריות
+## Main classes
 
 ```mermaid
 classDiagram
@@ -17,7 +17,6 @@ classDiagram
         +state()
         +queue()
         +go_park(floor)
-        +start_sweep()
     }
     class Passenger
     class RoutePlanner {
@@ -33,7 +32,6 @@ classDiagram
     class RoundRobin
     class LeastLoaded
     class RandomChoice
-    class ShabbatAllocator
     class RemoteAllocator {
         +update_state(state)
         +allocate(request)
@@ -46,8 +44,8 @@ classDiagram
         +generate()
     }
     Simulation o-- Elevator
-    Simulation --> Allocator : שואלת
-    Simulation --> RemoteAllocator : או שואלת
+    Simulation --> Allocator : asks
+    Simulation --> RemoteAllocator : or asks
     Elevator o-- Passenger
     Elevator ..> RoutePlanner
     Allocator o-- ElevatorModel
@@ -57,105 +55,101 @@ classDiagram
     Allocator <|-- RoundRobin
     Allocator <|-- LeastLoaded
     Allocator <|-- RandomChoice
-    Allocator <|-- ShabbatAllocator
     RemoteAllocator ..> Node : WiFi
     Node o-- Allocator
     RequestGenerator ..> Simulation : requests.csv
 ```
 
 ## generator.py
-`RequestGenerator(config)` יוצר את רשימת הבקשות לפי קובץ ההגדרות (ה-`seed`, הקומות והמעליות) ולפי `settings.py` (תקופות תנועה, קבוצות). `generate()` מחזיר רשימה ממוינת לפי זמן של בקשות `{request_id, time_s, src, dst}`, ו-`save_csv(requests, path)` כותבת אותן ל-`requests.csv` בפורמט החוזה. רק נסיעות שלפחות מעלית אחת משרתת נבחרות (כלל 6 בחוזה). אותו קובץ הגדרות עם אותו `seed` נותן תמיד אותן בקשות.
+`RequestGenerator(config)` creates the list of requests from the config file (the `seed`, floors and elevators) and from `settings.py` (traffic periods, groups). `generate()` returns a time-sorted list of requests `{request_id, time_s, src, dst}`, and `save_csv(requests, path)` writes them to `requests.csv` in the contract format. Only trips that at least one elevator serves are chosen (rule 6 in the contract). The same config file with the same `seed` always gives the same requests.
 
-## motion.py (פונקציות)
-| פונקציה | תפקיד |
+## motion.py (functions)
+| Function | Purpose |
 |---|---|
-| `travel_time(distance_floors, max_speed, acceleration)` | שניות לנסיעה שמתחילה ונגמרת בעמידה |
-| `braking_start_time(distance_floors, max_speed, acceleration)` | כמה שניות אחרי היציאה מתחילה ההאטה |
-| `distance_covered(elapsed, distance_floors, max_speed, acceleration)` | כמה קומות עברה המעלית אחרי `elapsed` שניות |
+| `travel_time(distance_floors, max_speed, acceleration)` | Seconds for a trip that starts and ends at rest |
+| `braking_start_time(distance_floors, max_speed, acceleration)` | How many seconds after departure braking begins |
+| `distance_covered(elapsed, distance_floors, max_speed, acceleration)` | How many floors the elevator has covered after `elapsed` seconds |
 
 ## route_planner.py
-`RoutePlanner.order_stops(current_floor, direction, waiting, onboard)` מחזירה את קומות העצירה לפי סדר LOOK.
-- `waiting`: רשימת `(src, dst)` של נוסעים שעוד לא נאספו
-- `onboard`: רשימת קומות היעד של הנוסעים שכבר במעלית
-- `direction`: `UP`, `DOWN` או `IDLE`
+`RoutePlanner.order_stops(current_floor, direction, waiting, onboard)` returns the stop floors in LOOK order.
+- `waiting`: list of `(src, dst)` for passengers not yet picked up
+- `onboard`: list of destination floors of passengers already in the elevator
+- `direction`: `UP`, `DOWN` or `IDLE`
 
 ## passenger.py
-`Passenger(request_id, time_s, src, dst, weight_kg, boarding_z)`: התצוגה של הסימולטור של נוסע. האלגוריתם לא רואה אותו.
-`total_time()` מודדת מהקריאה הראשונה, גם אם הקריאה חזרה.
+`Passenger(request_id, time_s, src, dst, weight_kg, boarding_z)`: the simulator's view of a passenger. The algorithm does not see it.
+`total_time()` measures from the first call, even if the call was repeated.
 
 ## elevator.py
-`Elevator(config, door_dwell_s)`: מעלית מדומה.
-| שיטה | תפקיד |
+`Elevator(config, door_dwell_s)`: a simulated elevator.
+| Method | Purpose |
 |---|---|
-| `add_request(passenger)` | משבצת נוסע למעלית הזו |
-| `step(dt)` | מקדמת `dt` שניות. מחזירה אירועים `(time, "PICKUP" / "DROPOFF" / "FULL", passenger, floor)` |
-| `state()` | מחזירה `ElevatorState` (מילון), כולל `persons` ו-`load_kg` |
-| `queue()` | העצירות המתוכננות, לפי LOOK. כולל גם את מי שנמצא באמצע כניסה, כדי שהתור לא יהיה ריק לרגע |
-| `is_idle()`, `is_overloaded()` | בדיקות מצב. נסיעה לחנייה נחשבת "פנויה" |
-| `go_park(floor)` | מעלית פנויה נוסעת לקומת המתנה בדלתות סגורות. בקשה חדשה גורמת לה לנסוע אליה, ואם הבקשה מאחוריה היא עוצרת בקומה הראשונה שאפשר ואז חוזרת |
-| `start_sweep()` | מצב "מעלית שבת": המעלית מתעלמת מצרכי הנוסעים, עולה ויורדת ועוצרת בכל קומה |
-| `position()` | מיקום מדויק בקומות (שבר בזמן תנועה), בשביל ה-GUI |
+| `add_request(passenger)` | Assigns a passenger to this elevator |
+| `step(dt)` | Advances `dt` seconds. Returns events `(time, "PICKUP" / "DROPOFF" / "FULL", passenger, floor)` |
+| `state()` | Returns `ElevatorState` (a dict), including `persons` and `load_kg` |
+| `queue()` | The planned stops, in LOOK order. Also includes a passenger who is in the middle of boarding, so the queue is never briefly empty |
+| `is_idle()`, `is_overloaded()` | State checks. Driving to a parking floor counts as "idle" |
+| `go_park(floor)` | An idle elevator drives to a waiting floor with its doors closed. A new request makes it drive to that request, and if the request is behind it, it stops at the first possible floor and then turns back |
+| `position()` | Exact position in floors (fractional while moving), for the GUI |
 
 ## allocation.py
-לכל כללי ההקצאה (שתי השיטות כאן, וארבעת הכללים ב-`baselines.py`) אותן שתי פעולות, כך שאפשר להחליף ביניהם. כולם מקבלים את מילון ההגדרות של החוזה בבנאי.
-| מחלקה | תפקיד |
+All allocation rules (the two methods here, and the three rules in `baselines.py`) have the same two operations, so they can be swapped. All of them take the contract's config dict in the constructor.
+| Class | Purpose |
 |---|---|
-| `Allocator` | מחלקת בסיס. מחזיקה `ElevatorModel` אחד לכל מעלית |
-| `NearestElevator` | בסיס להשוואה: המעלית הקרובה ל-`src` (שלא צפויה להיות מלאה) |
-| `LowestAddedTime` | השיטה שלנו: העלות הנמוכה ביותר (זמן הנוסע החדש + עיכוב לאחרים) |
+| `Allocator` | Base class. Holds one `ElevatorModel` per elevator |
+| `NearestElevator` | Baseline for comparison: the elevator nearest to `src` (that is not expected to be full) |
+| `LowestAddedTime` | Our method: the lowest cost (new passenger's time + delay to others) |
 
-| שיטה | תפקיד |
+| Method | Purpose |
 |---|---|
-| `update_state(state)` | מקבלת `ElevatorState` ומתקנת את המודל |
-| `allocate(request)` | מקבלת `Request`, מחזירה `Response`, ורושמת את ההקצאה |
+| `update_state(state)` | Receives an `ElevatorState` and corrects the model |
+| `allocate(request)` | Receives a `Request`, returns a `Response`, and records the assignment |
 
-ל-`ElevatorModel` יש `floor`, `direction`, `waiting` (רשימת `(request_id, src, dst)`), `onboard` (רשימת `(request_id, dst)`), `load_kg` (קריאת חיישן המשקל האחרונה, אם יש) ו-`max_weight_kg`.
+`ElevatorModel` has `floor`, `direction`, `waiting` (a list of `(request_id, src, dst)`), `onboard` (a list of `(request_id, dst)`), `load_kg` (the latest weight-sensor reading, if any) and `max_weight_kg`.
 
-איך מסיקים את המודל, כי ב-`ElevatorState` אין כיוון ואין רשימת נוסעים:
-- הכיוון נקבע מהדיווח הנוכחי בלבד: מהעצירה הראשונה ב-`queue` (ואם המעלית כבר שם, מהעצירה שאחריה). תור ריק פירושו פנויה.
-- נוסע ממתין ש-`src` שלו יצא מהתור נחשב כמי שנכנס.
-- נוסע בפנים ש-`dst` שלו יצא מהתור נחשב כמי שיצא.
-- אם `persons` מדווח ונמוך ממה שהמודל סופר, העודפים נדחו (המעלית מלאה).
-- דיווח ישן יותר מהאחרון מתעלמים ממנו.
+How the model is inferred, since `ElevatorState` has no direction and no passenger list:
+- The direction is set from the current report only: from the first stop in `queue` (and if the elevator is already there, from the stop after it). An empty queue means idle.
+- A waiting passenger whose `src` has left the queue is considered to have boarded.
+- A passenger on board whose `dst` has left the queue is considered to have exited.
+- If `persons` is reported and is lower than what the model counts, the extras were rejected (the elevator is full).
+- A report older than the latest one is ignored.
 
-האומדן: מסלול ה-LOOK נסרק עצירה אחר עצירה, ובכל עצירה מחשבים נסיעה, פתיחת דלת, כניסה ויציאה לפי הממוצע, המתנה וסגירה. יחד עם זה עוקבים אחרי מספר הנוסעים והמשקל (בהנחה של 75 ק״ג לנוסע שנכנס). אם אחד מהם עובר את המרבי, המעלית נחשבת מלאה.
-פישוטים: מעלית נחשבת כמתחילה מעמידה בקומה האחרונה שדווחה (הדיווח לא אומר כמה היא התקדמה בנסיעה). אם כל המעליות המתאימות צפויות להיות מלאות, העלות כוללת גם את הזמן עד שהמעלית תסיים את המסלול שלה.
+The estimate: the LOOK route is scanned stop by stop, and at each stop we compute travel, door opening, boarding and exiting by the average, waiting, and closing. Along with this, the number of passengers and the weight are tracked (assuming 75 kg for each boarding passenger). If either exceeds its maximum, the elevator is considered full.
+Simplifications: an elevator is considered to start from rest at the last reported floor (the report does not say how far along its trip it is). If all suitable elevators are expected to be full, the cost also includes the time until the elevator finishes its route.
 
 ## simulation.py
-`Simulation(config, requests, algorithm, door_dwell_s, dt=0.1, parking=None, park_after_idle_s=5, sweep=False)`
-- `parking` הוא `{elevator_id: {period_name: "lobby" / "upper" / None}}` (ברירת מחדל: `settings.IDLE_PARKING`; `{}` פירושו שכל מעלית נשארת במקומה). מעלית פנויה נוסעת לקומת ההמתנה אחרי `park_after_idle_s` שניות.
-- `sweep=True` מפעיל על כל המעליות את מצב "מעלית שבת".
+`Simulation(config, requests, algorithm, door_dwell_s, dt=0.1, parking=None, park_after_idle_s=5)`
+- `parking` is `{elevator_id: {period_name: "lobby" / "upper" / None}}` (default: `settings.IDLE_PARKING`; `{}` means every elevator stays where it is). An idle elevator drives to its waiting floor after `park_after_idle_s` seconds.
 
-| שיטה | תפקיד |
+| Method | Purpose |
 |---|---|
-| `run()` | מקדמת את הזמן בצעדים של `dt`, מדווחת לאלגוריתם על מצב כל מעלית, שולחת כל בקשה בזמנה, ומחזירה את השורות של `output.csv` |
-| `summary()` | מספר נוסעים, קריאות חוזרות, המתנה ממוצעת, זמן כולל ממוצע וזמן כולל מרבי |
-| `weights()` | משקל כל נוסע (ל-GUI) |
+| `run()` | Advances time in steps of `dt`, reports each elevator's state to the algorithm, sends each request at its time, and returns the rows of `output.csv` |
+| `summary()` | Number of passengers, repeated calls, average wait, average total time and maximum total time |
+| `weights()` | Each passenger's weight (for the GUI) |
 
-פונקציות נוספות: `parking_floor`, `period_at`, `save_gui_data` (כותבת את `gui/data.js`), `check_config`, `check_requests` (כללי סעיף 13 בחוזה), `load_requests`, `save_output`.
+Additional functions: `parking_floor`, `period_at`, `save_gui_data` (writes `gui/data.js`), `check_config`, `check_requests` (the rules of section 13 in the contract), `load_requests`, `save_output`.
 
-- משקלי הנוסעים ומהירות הכניסה מוגרלים מ-`seed + 1`, כך שכל אלגוריתם מקבל בדיוק אותם נוסעים.
-- נוסע שלא הצליח להיכנס קורא שוב עם מזהה חדש (`R7.1`, `R7.2`...), אחרי שהדלתות נסגרו. למזהה הישן נשארת רק שורת `ASSIGN`. הזמנים נמדדים מהקריאה הראשונה.
+- Passenger weights and boarding speed are drawn from `seed + 1`, so every algorithm gets exactly the same passengers.
+- A passenger who failed to board calls again with a new id (`R7.1`, `R7.2`...), after the doors have closed. The old id keeps only its `ASSIGN` row. Times are measured from the first call.
 
-## baselines.py, experiments.py וקבצים נלווים
-- `baselines.py`: `RoundRobin`, `LeastLoaded`, `RandomChoice` ו-`ShabbatAllocator`, עם אותן `update_state` ו-`allocate` (רק למחשב, לא ל-ESP32).
-- **מצב מעלית שבת:** `Elevator.start_sweep()`. נוסע נכנס רק כשהמעלית נוסעת בכיוון שלו. `ShabbatAllocator` בוחר את המעלית שתגיע ראשונה לקומת הנוסע ואחר כך תעבור ביעד.
-- `experiments.py`: מריץ את כל הכללים בשלושה מבנים וכותב את `docs/experiments.md`.
-- `more_elevators.py`: בודק 2, 3 ו-4 מעליות. `tune_cost.py`: ניסוי לכוונון נוסחת העלות. `compare_seeds.py`: כמה seeds, עם חנייה וגם בלעדיה.
+## baselines.py, experiments.py and related files
+- `baselines.py`: `RoundRobin`, `LeastLoaded` and `RandomChoice`, with the same `update_state` and `allocate` (PC only, not for the ESP32).
+- `experiments.py`: runs all the rules on three building setups and writes `docs/experiments.md`.
+- `more_elevators.py`: tests 2, 3 and 4 elevators. `tune_cost.py`: an experiment tuning the cost formula. `compare_seeds.py`: several seeds, with and without parking.
 
 ## metrics.py
-קוראת `output.csv` ומחשבת מדדים בלי להריץ את הסימולציה: `load_output(path)`, `check_rows(rows)` (מוצאת DROPOFF לפני PICKUP, ASSIGN חסר, שורה בקומה לא נכונה...), `compute_metrics(rows)`.
-היא מציגה שתי תצוגות: לפי מזהה בקשה (ההגדרה בחוזה, `total = DROPOFF - ASSIGN`), ולפי נוסע, מהקריאה הראשונה. קריאה חוזרת (`R7`, `R7.1`) מחוברת לפי מוסכמת המזהים של הסימולטור שלנו. מזהים שלא עוקבים אחריה נחשבים נוסעים נפרדים.
+Reads `output.csv` and computes metrics without running the simulation: `load_output(path)`, `check_rows(rows)` (finds a DROPOFF before PICKUP, a missing ASSIGN, a row on the wrong floor...), `compute_metrics(rows)`.
+It offers two views: by request id (the definition in the contract, `total = DROPOFF - ASSIGN`), and by passenger, from the first call. A repeated call (`R7`, `R7.1`) is joined according to our simulator's id convention. Ids that do not follow it are treated as separate passengers.
 
 ## gui/index.html
-דף סטטי, בלי שרת, בעברית. הוא קורא את `gui/data.js` (ההגדרות, שורות ה-`output.csv` של כל כלל, מיקומי המעליות לאורך הזמן, משקלי הנוסעים ומספרי הסיכום) ומצייר מחדש את הבניין בכל רגע.
-- בתפריט שמעל כל בניין בוחרים את כלל ההקצאה, ומתחת לתפריט מופיע הסבר קצר על התנועה של הכלל.
-- מוצגים בכל מעלית מספר הנוסעים והמשקל (ק״ג), והיא נצבעת באדום כשהיא מלאה באחד מהם.
-- הכפתור "השוואת כל הכללים" מציג טבלת סיכום.
-- `#l=shabbat&r=lowest` בכתובת בוחר כללים, `#t=300` פותח בשנייה 300, ו-`#compare` פותח את הטבלה.
+A static page, with no server. It reads `gui/data.js` (the config, the `output.csv` rows for each rule, elevator positions over time, passenger weights and summary numbers) and redraws the building at every moment.
+- A menu above each building selects the allocation rule, and a short explanation of the rule's movement appears below the menu.
+- Each elevator shows its passenger count and weight (kg), and turns red when it is full by either measure.
+- The "Compare all rules" button shows a summary table.
+- `#l=random&r=lowest` in the URL selects rules, `#t=300` opens at second 300, and `#compare` opens the table.
 
-## esp32/ ו-esp_link.py
-ראו `esp32/README.md`. `Node.handle(message) -> dict` הוא המוח (הגדרות, בקשה, שגיאה). `serve(handler, host, port)` הוא שרת TCP של שורת JSON אחת להודעה (אותו קוד רץ על הלוח ועל המחשב). `RemoteAllocator(config, host, port)` הוא הצד של המחשב: יש לו `update_state` ו-`allocate` כמו לאלגוריתמים המקומיים, ולכן `Simulation` משתמשת בו בלי שום שינוי. הוא שומר דיווח שהשתנה (קומה, תור, מספר נוסעים או משקל) ושולח אותו עם הבקשה הבאה. `close()` סוגר את החיבור, ו-`requests_sent` סופר כמה בקשות נשלחו.
+## esp32/ and esp_link.py
+See `esp32/README.md`. `Node.handle(message) -> dict` is the brain (config, request, error). `serve(handler, host, port)` is a TCP server with one JSON line per message (the same code runs on the board and on the PC). `RemoteAllocator(config, host, port)` is the PC side: it has `update_state` and `allocate` like the local algorithms, so `Simulation` uses it with no change. It remembers a report that changed (floor, queue, passenger count or weight) and sends it with the next request. `close()` closes the connection, and `requests_sent` counts how many requests were sent.
 
-## מה שעוד לא נעשה
-הרצה על חומרה פיזית.
+## What has not been done yet
+Running on physical hardware.

@@ -2,8 +2,7 @@
 
     python simulator/experiments.py [--seeds 1 2 3] [--output docs/experiments.md]
 
-Rules: nearest (baseline), round robin, least loaded, random, "Shabbat elevator"
-(goes up and down stopping at every floor, ignoring requests), and ours (lowest added time).
+Rules: nearest (baseline), round robin, least loaded, random, and ours (lowest added time).
 Buildings: the example building, two identical elevators, and one fast + one slow elevator.
 Idle parking is off here, so that only the allocation rule is compared.
 Takes several minutes (about 10 seconds per run).
@@ -18,9 +17,9 @@ from generator import RequestGenerator
 from simulation import CONFIG_PATH, Simulation
 
 ROOT = Path(__file__).resolve().parent.parent
-LABELS = {"nearest": "המעלית הקרובה (בסיס להשוואה)", "round_robin": "לסירוגין (round robin)",
-          "least_loaded": "הכי פחות עמוסה", "random": "אקראית",
-          "shabbat": "מעלית שבת (עוצרת בכל קומה)", "lowest": "תוספת הזמן הנמוכה ביותר (השיטה שלנו)"}
+LABELS = {"nearest": "Nearest elevator (baseline)", "round_robin": "Round robin",
+          "least_loaded": "Least loaded", "random": "Random",
+          "lowest": "Lowest added time (our method)"}
 
 
 def elevator(base, elevator_id, initial_floor, speed, acceleration):
@@ -37,17 +36,17 @@ def scenarios(example):
         config["building"]["elevators"] = list(elevators)
         return config
     return {
-        "מבנה הדוגמה (E1 עוצרת בכל הקומות, E2 מהירה יותר אבל מדלגת על קומות)": example,
-        "שתי מעליות זהות": building(elevator(base, "E1", 0, 0.8, 0.3),
+        "Example building (E1 stops at every floor, E2 is faster but skips floors)": example,
+        "Two identical elevators": building(elevator(base, "E1", 0, 0.8, 0.3),
                                     elevator(base, "E2", 10, 0.8, 0.3)),
-        "מעלית מהירה ומעלית איטית (אותן קומות)": building(elevator(base, "E1", 0, 0.4, 0.15),
+        "One fast and one slow elevator (same floors)": building(elevator(base, "E1", 0, 0.4, 0.15),
                                                           elevator(base, "E2", 10, 1.6, 0.6)),
     }
 
 
 def run(rule, config, requests):
-    cls, sweep = ALL[rule]
-    sim = Simulation(config, requests, cls(config), parking={}, sweep=sweep)
+    cls = ALL[rule]
+    sim = Simulation(config, requests, cls(config), parking={})
     sim.run()
     return sim.summary()
 
@@ -62,9 +61,9 @@ def main():
     with open(args.config, encoding="utf-8") as file:
         example = json.load(file)
 
-    lines = ["# ניסויים: השיטה שלנו מול כללים אחרים", "",
-             "המסמך נוצר אוטומטית על ידי `python simulator/experiments.py`. הזמנים בשניות, נמדדים מהקריאה "
-             "הראשונה ועד ההגעה ליעד, ומחושבים כממוצע על הנוסעים ועל ה-seeds %s. החנייה של מעלית פנויה כבויה." % args.seeds, ""]
+    lines = ["# Experiments: our method against other rules", "",
+             "Generated automatically by `python simulator/experiments.py`. Times are in seconds, measured from the "
+             "first call until arrival, averaged over the passengers and over seeds %s. Idle parking is off." % args.seeds, ""]
     for name, base_config in scenarios(example).items():
         print("\n== " + name, flush=True)
         totals = {rule: [] for rule in ALL}
@@ -87,15 +86,15 @@ def main():
         best_other = min(r[2] for r in rows if r[0] != "lowest")
         ours = [r for r in rows if r[0] == "lowest"][0]
 
-        lines += ["## " + name, "", "| כלל | המתנה ממוצעת | זמן כולל ממוצע | קריאות חוזרות | זמן כולל בכל seed |",
+        lines += ["## " + name, "", "| Rule | Average wait | Average total time | Repeated calls | Total time per seed |",
                   "|---|---|---|---|---|"]
         for rule, wait, total, repeated, per_seed in rows:
             mark = "**" if rule == "lowest" else ""
             lines.append("| %s%s%s | %s%.1f%s | %s%.1f%s | %.1f | %s |" % (
                 mark, LABELS[rule], mark, mark, wait, mark, mark, total, mark, repeated, per_seed))
-        verdict = ("השיטה שלנו המהירה ביותר: מהירה ב-%.0f%% מהטובה ביותר מבין האחרות."
+        verdict = ("Our method is the fastest: %.0f%% faster than the best of the others."
                    % (100 * (best_other - ours[2]) / best_other)) if ours[2] <= best_other else \
-                  "השיטה שלנו לא המהירה ביותר כאן: הכלל הטוב ביותר מבין האחרים מהיר ב-%.0f%%." % (
+                  "Our method is not the fastest here: the best of the other rules is %.0f%% faster." % (
                       100 * (ours[2] - best_other) / ours[2])
         lines += ["", verdict, ""]
         print("  " + verdict, flush=True)

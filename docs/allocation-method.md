@@ -1,52 +1,52 @@
-# שיטת ההקצאה
+# Allocation Method
 
-## מטרה
-למזער את הזמן הממוצע מרגע הקריאה למעלית ועד ההגעה ליעד.
+## Goal
+Minimize the average time from the call to the elevator until arrival at the destination.
 
-## השיטה הבסיסית להשוואה: המעלית הקרובה
-מבין המעליות שעוצרות בשתי הקומות ושלא צפויות להיות מלאות, בוחרים את זו שהכי קרובה לקומת המוצא.
-"לא מלאה" פירושו: מספר הנוסעים המשובצים נמוך ממספר המקומות, וגם המשקל (מהחיישן, או הערכה) יאפשר עוד נוסע.
-אם כולן צפויות להיות מלאות, שוקלים את כולן.
-השיטה פשוטה, אבל המעלית הקרובה היא לא תמיד המהירה ביותר. משתמשים בה להשוואה.
+## The baseline method for comparison: the nearest elevator
+Among the elevators that stop at both floors and are not expected to be full, pick the one closest to the source floor.
+"Not full" means: the number of assigned passengers is lower than the number of places, and the weight (from the sensor, or an estimate) allows one more passenger.
+If all are expected to be full, consider all of them.
+The method is simple, but the nearest elevator is not always the fastest. It is used for comparison.
 
-## השיטה שלנו: תוספת הזמן הנמוכה ביותר
-לכל בקשה חדשה:
-1. שומרים את המעליות שעוצרות גם ב-`src` וגם ב-`dst` ושצפויות שיהיה בהן מקום. (המקום מוערך לפי מספר הנוסעים והמשקל. האלגוריתם לא יודע לפני הכניסה כמה שוקל נוסע, ולכן מניח כ-75 ק״ג. המגבלה האמיתית היא המשקל: המעלית שוקלת, ואם עברו אותו, האחרון שנכנס יוצא וקורא שוב.)
-2. לכל אחת מהן מוסיפים את הבקשה לעצירות ומסדרים לפי LOOK.
-3. מחשבים את העלות:
+## Our method: lowest added time
+For each new request:
+1. Keep the elevators that stop at both `src` and `dst` and are expected to have room. (Room is estimated by the number of passengers and by weight. The algorithm does not know before boarding how much a passenger weighs, so it assumes about 75 kg. The real limit is weight: the elevator weighs, and if it is exceeded, the last one to enter gets out and calls again.)
+2. For each of them, add the request to the stops and order them by LOOK.
+3. Compute the cost:
 
-   **עלות = הזמן של הנוסע החדש + העיכוב שנוסף לנוסעים האחרים**
+   **cost = the new passenger's time + the delay added to the other passengers**
 
-4. בוחרים את המעלית עם העלות הנמוכה ביותר.
-5. מעדכנים את המודל הפנימי של האלגוריתם לגבי המעלית הזו, ומחזירים תשובה.
+4. Choose the elevator with the lowest cost.
+5. Update the algorithm's internal model for this elevator, and return an answer.
 
-"נוסעים אחרים" כוללים את מי שכבר במעלית ואת מי שהוקצה לה ועדיין מחכה.
+"Other passengers" includes those already in the elevator and those assigned to it who are still waiting.
 
-אפשר לבחור גם מעלית שנוסעת כרגע בכיוון ההפוך מהנוסע: היא יכולה לשרת אותו בדרך חזרה, אם העלות שלה הנמוכה ביותר.
+An elevator that is currently moving in the opposite direction from the passenger can also be chosen: it can serve them on its way back, if its cost is the lowest.
 
-## איך מעריכים זמן
-ההערכה כוללת:
-- זמן נסיעה, עם תאוצה, מהירות מרבית והאטה
-- זמן פתיחה וסגירה של דלתות
-- זמן כניסה ויציאה של נוסעים, לפי הערך הממוצע
+## How time is estimated
+The estimate includes:
+- Travel time, with acceleration, maximum speed and deceleration
+- Time to open and close doors
+- Time for passengers to enter and exit, using the average value
 
-## דוגמה
-| מעלית | הנוסע החדש | עיכוב לאחרים | עלות |
+## Example
+| Elevator | New passenger | Delay to others | Cost |
 |---|---|---|---|
-| E1 | 20 ש׳ | 3 נוסעים x 10 ש׳ = 30 ש׳ | 50 ש׳ |
-| E2 | 35 ש׳ | 0 ש׳ | 35 ש׳ |
+| E1 | 20 s | 3 passengers x 10 s = 30 s | 50 s |
+| E2 | 35 s | 0 s | 35 s |
 
-נבחרת E2, למרות ש-E1 משרתת את הנוסע החדש מהר יותר.
+E2 is chosen, even though E1 serves the new passenger faster.
 
-דוגמה שבדקנו בפועל (בדיקה ב-`tests/test_allocation.py`): שתי מעליות שעוצרות בכל הקומות, E1 בקומה 3 בדרך לקומה 20 עם שני נוסעים, ו-E2 פנויה בקומה 10. נוסע חדש מבקש מקומה 5 לקומה 6. עלות E1 היא כ-64 שניות (כי שני הנוסעים בפנים מתעכבים), ועלות E2 כ-23 שניות, ולכן נבחרת E2. הבסיס להשוואה היה שולח ל-E1 כי היא קרובה יותר.
+An example we tested in practice (a test in `tests/test_allocation.py`): two elevators that stop at all floors, E1 at floor 3 on its way to floor 20 with two passengers, and E2 idle at floor 10. A new passenger requests from floor 5 to floor 6. E1's cost is about 64 seconds (because the two passengers inside are delayed), and E2's cost is about 23 seconds, so E2 is chosen. The baseline would have sent to E1 because it is closer.
 
-## מקרים מיוחדים
-- **עלות שווה:** בוחרים את המעלית עם ה-id הקטן ביותר, כדי שאותו מצב ייתן תמיד אותה החלטה.
-- **כל המעליות המתאימות צפויות להיות מלאות:** שוקלים את כולן, וכוללים בעלות את ההמתנה עד שיתפנה מקום.
+## Special cases
+- **Equal cost:** choose the elevator with the smallest id, so that the same situation always gives the same decision.
+- **All suitable elevators are expected to be full:** consider all of them, and include in the cost the wait until room frees up.
 
-## איזה סוג אלגוריתם זה
-זה אלגוריתם חישובי: הוא מדמה את המסלול של כל מעלית ומחשב כמה זמן כל אחד יחכה. זו לא למידת מכונה, ואנחנו לא מנבאים בקשות עתידיות (האלגוריתם לא מקבל מידע עליהן). התנועה לפי שעות ביום (שיא בוקר וערב) משמשת רק את המחולל ואת חניית המעליות הפנויות, לא את ההחלטה עצמה. חיזוי תנועה הוא כיוון להמשך (ראו `testing-strategy.md`, "רעיונות שלא בדקנו").
+## What kind of algorithm this is
+This is a computational algorithm: it simulates the route of each elevator and computes how long each passenger will wait. It is not machine learning, and we do not predict future requests (the algorithm receives no information about them). Traffic by time of day (morning and evening peaks) is used only by the generator and for parking idle elevators, not by the decision itself. Traffic prediction is a direction for the future (see `testing-strategy.md`, "Ideas we did not test").
 
-## מגבלות
-- כל החלטה משתמשת רק במה שידוע עכשיו. בקשות מאוחרות יותר יכולות להפוך אותה לבחירה פחות טובה, ולכן השיטה לא מבטיחה את התוצאה הטובה ביותר באופן כללי.
-- אנחנו משווים אותה בסימולטור לשיטות אחרות, על אותן בקשות בדיוק (ראו `results.md` ו-`experiments.md`).
+## Limitations
+- Every decision uses only what is known now. Later requests can make it a worse choice, so the method does not guarantee the best result in general.
+- We compare it in the simulator against other methods, on exactly the same requests (see `results.md` and `experiments.md`).

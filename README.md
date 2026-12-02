@@ -1,180 +1,179 @@
-# מערכת מעליות חכמה
+# Smart Elevator System
 
-מטלה 3 בקורס מבוא להנדסת תוכנה (אוניברסיטת אריאל): מערכת מקצה לקצה להקצאת מעליות. סימולטור של בניין עם מעליות, אלגוריתם שמחליט איזו מעלית משרתת כל בקשה, תצוגה גרפית (GUI), והאלגוריתם רץ גם על ESP32.
+Assignment 3 in the Introduction to Software Engineering course (Ariel University): an end-to-end elevator allocation system. A simulator of a building with elevators, an algorithm that decides which elevator serves each request, a graphical display (GUI), and the algorithm also runs on an ESP32.
 
-הנוסעים משתמשים ב**חיוג יעד** (destination dispatch): הם מזינים את קומת היעד לפני שהם נכנסים, והמערכת בוחרת את המעלית. המטרה היא למזער את הזמן הממוצע מרגע הקריאה ועד ההגעה ליעד.
+Passengers use **destination dispatch**: they enter their destination floor before they get in, and the system picks the elevator. The goal is to minimize the average time from the call until arrival at the destination.
 
-## הדגמה (GUI)
-**[לפתיחת ההדגמה בדפדפן](https://maycaspi110.github.io/smart-elevator-system/)** (דף שנפתח ישר ב-GitHub Pages, בלי להתקין כלום).
+## Demo (GUI)
+**[Open the demo in your browser](https://maycaspi110.github.io/smart-elevator-system/)** (a page served directly from GitHub Pages, nothing to install).
 
-מה רואים: בניין תלת-ממדי שמראה שני כללי הקצאה זה לצד זה, על אותם נוסעים. בתפריט מעל כל בניין בוחרים כלל (שישה כללים), ומתחתיו הסבר קצר על התנועה שלו. אנשים ממתינים בקומה עם קומת היעד מעל הראש, ובכל מעלית מוצגים מספר הנוסעים והמשקל. כפתור "השוואת כל הכללים" מציג טבלת סיכום.
+What you see: a 3D building that shows two allocation rules side by side, on the same passengers. A menu above each building lets you choose a rule (five rules), with a short explanation of its behavior below it. People wait on a floor with their destination floor above their head, and each elevator shows its number of passengers and its weight. The "Compare all rules" button shows a summary table.
 
-אם הקישור לא נפתח, אפשר להריץ במחשב: `python simulator/open_gui.py` (פותח את `gui/index.html` בדפדפן).
+If the link does not open, you can run it on your computer: `python simulator/open_gui.py` (opens `gui/index.html` in the browser).
 
-**שימו לב:** טבלת ההשוואה ב-GUI היא לשעה אחת בלבד (seed 42), ושם הכלל "הכי פחות עמוסה" כמעט שווה לשיטה שלנו (77.7 מול 78.8 שניות). ההשוואה ההוגנת היא הממוצעים על כמה seeds ומבנים, בפרק "תוצאות" למטה.
+**Note:** the comparison table in the GUI covers a single hour only (seed 42), and there the "least loaded" rule is almost equal to our method (77.7 vs 78.8 seconds). The fair comparison is the averages over several seeds and buildings, in the "Results" section below.
 
-![דוגמה מהמטלה: שלושה אלגוריתמים זה לצד זה](docs/images/example.png)
+![Example from the assignment: three algorithms side by side](docs/images/example.png)
 
-*דוגמה מהמטלה: שלוש שיטות הקצאה על אותו בניין. אנחנו בנינו השוואה מאותו סוג, לשש שיטות.*
+*Example from the assignment: three allocation methods on the same building. We built a comparison of the same kind, for five methods.*
 
-## איך זה עובד
+## How it works
 
 ```mermaid
 flowchart LR
-    G[מחולל בקשות] -- requests.csv --> S[סימולטור]
-    S -- Request --> A[אלגוריתם הקצאה]
+    G[Request generator] -- requests.csv --> S[Simulator]
+    S -- Request --> A[Allocation algorithm]
     A -- "Response: request_id + elevator_id" --> S
     S -- ElevatorState --> A
-    S -- output.csv --> R[תוצאות / GUI]
+    S -- output.csv --> R[Results / GUI]
 ```
 
-1. המחולל יוצר את `requests.csv` מקובץ ההגדרות (JSON) וה-seed שלו.
-2. כשמגיע זמנה של בקשה, הסימולטור שולח אותה לאלגוריתם.
-3. האלגוריתם עונה באיזו מעלית להשתמש. ההקצאה סופית.
-4. הסימולטור מזיז את המעליות, פותח דלתות, ומכניס ומוציא נוסעים.
-5. הסימולטור מדווח לאלגוריתם על מצב המעליות, והוא מתקן את המודל הפנימי שלו.
+1. The generator creates `requests.csv` from the configuration file (JSON) and its seed.
+2. When a request's time comes, the simulator sends it to the algorithm.
+3. The algorithm answers which elevator to use. The allocation is final.
+4. The simulator moves the elevators, opens doors, and lets passengers in and out.
+5. The simulator reports the state of the elevators to the algorithm, which corrects its internal model.
 
-## השיטה שלנו בקצרה
-לכל בקשה, האלגוריתם **מדמה** מה יקרה בכל מעלית אם תקבל את הנוסע, ובוחר את זו שמוסיפה הכי מעט זמן:
+## Our method in brief
+For each request, the algorithm **simulates** what would happen in each elevator if it took the passenger, and picks the one that adds the least time:
 
-**עלות = הזמן של הנוסע החדש + העיכוב שהוא גורם לנוסעים שכבר בדרך**
+**cost = the new passenger's time + the delay it causes to passengers already on their way**
 
-דוגמה (מתוך הבדיקה ב-`tests/test_allocation.py`): שתי מעליות שעוצרות בכל הקומות. E1 בקומה 3 בדרך לקומה 20 עם שני נוסעים, ו-E2 פנויה בקומה 10. נוסע חדש רוצה מקומה 5 לקומה 6.
+Example (from the test in `tests/test_allocation.py`): two elevators that stop at all floors. E1 is at floor 3 on its way to floor 20 with two passengers, and E2 is idle at floor 10. A new passenger wants to go from floor 5 to floor 6.
 
-| מעלית | הנוסע החדש | עיכוב לאחרים | עלות |
+| Elevator | New passenger | Delay to others | Cost |
 |---|---|---|---|
-| E1 | מגיע מהר (היא קרובה) | שני הנוסעים מתעכבים בגלל עצירה נוספת | גבוהה (כ-64 ש׳) |
-| E2 | קצת יותר לאט | אין | **נמוכה (כ-23 ש׳)** |
+| E1 | Arrives quickly (it is close) | Both passengers are delayed by an extra stop | High (about 64 s) |
+| E2 | A bit slower | None | **Low (about 23 s)** |
 
-- **הבסיס להשוואה (המעלית הקרובה)** שולח ל-E1.
-- **השיטה שלנו** שולחת ל-E2, כי היא מוסיפה פחות זמן כולל.
+- **The baseline (nearest elevator)** sends to E1.
+- **Our method** sends to E2, because it adds less total time.
 
-המקרה הזה בדיוק נמצא ב-`tests/test_allocation.py`. פירוט מלא: [docs/allocation-method.md](docs/allocation-method.md).
+This exact case is in `tests/test_allocation.py`. Full details: [docs/allocation-method.md](docs/allocation-method.md).
 
-כך משתמשים באלגוריתם (עם קובץ הדוגמה של החוזה):
+This is how to use the algorithm (with the contract's example file):
 
 ```python
 from allocation import LowestAddedTime
 
-algorithm = LowestAddedTime(config)          # config: מילון ה-JSON של החוזה
+algorithm = LowestAddedTime(config)          # config: the contract's JSON dictionary
 algorithm.update_state({"elevator_id": "E1", "time_s": 1.0, "floor": 0, "queue": []})
 algorithm.allocate({"request_id": "R1", "time_s": 2.0, "src": 5, "dst": 6})
-# -> {"request_id": "R1", "elevator_id": "E1"}   (בבניין הדוגמה רק E1 עוצרת בקומות 5 ו-6)
+# -> {"request_id": "R1", "elevator_id": "E1"}   (in the example building only E1 stops at floors 5 and 6)
 ```
 
-### קיבולת: משקל ומספר נוסעים
-בחוזה יש גם `max_weight_kg` וגם `max_persons`. המעלית מלאה כשאחד מהם מגיע למרבי. **המגבלה האמיתית היא המשקל:** המעלית שוקלת את הנכנסים, ואם עברו, האחרון שנכנס יוצא וקורא שוב. האלגוריתם לא יודע לפני הכניסה כמה שוקל נוסע, ולכן הוא מעריך את המקום לפי מספר הנוסעים, ואם המעלית מדווחת משקל (`load_kg`), גם לפי המשקל, בהנחה של 75 ק״ג לנוסע. בדוגמה: 13 נוסעים של כ-70 ק״ג הם כ-910 ק״ג, מתחת ל-1000, ולכן מספר הנוסעים מגיע למגבלה קודם, והמשקל כמעט אף פעם לא מכריע.
+### Capacity: weight and number of passengers
+The contract has both `max_weight_kg` and `max_persons`. The elevator is full when either one reaches its maximum. **The real limit is weight:** the elevator weighs those who enter, and if they exceed it, the last one to enter gets out and calls again. Before boarding, the algorithm does not know how much a passenger weighs, so it estimates the room by the number of passengers, and if the elevator reports its weight (`load_kg`), also by weight, assuming 75 kg per passenger. In the example: 13 passengers of about 70 kg are about 910 kg, under 1000, so the passenger count reaches its limit first, and weight almost never decides.
 
-## תוצאות
-זמן כולל ממוצע (שניות, מהקריאה הראשונה עד ההגעה), בשלושה מבנים, ממוצע על 3 seeds. **השיטה שלנו המהירה ביותר בכולם:**
+## Results
+Average total time (seconds, from the first call until arrival), in three buildings, averaged over 3 seeds. **Our method is the fastest in all of them:**
 
-| כלל | מבנה הדוגמה | שתי מעליות זהות | מעלית מהירה ואיטית |
+| Rule | Example building | Two identical elevators | Fast and slow elevator |
 |---|---|---|---|
-| **תוספת הזמן הנמוכה ביותר (שלנו)** | **73.3** | **70.8** | **65.6** |
-| המעלית הקרובה (בסיס להשוואה) | 101.1 | 83.4 | 95.5 |
-| הכי פחות עמוסה | 80.2 | 85.6 | 93.3 |
-| לסירוגין (round robin) | 123.1 | 88.0 | 103.1 |
-| אקראית | 125.4 | 92.1 | 107.8 |
-| מעלית שבת (עוצרת בכל קומה) | 490.5 | 520.7 | 463.6 |
+| **Lowest added time (ours)** | **73.3** | **70.8** | **65.6** |
+| Nearest elevator (baseline) | 101.1 | 83.4 | 95.5 |
+| Least loaded | 80.2 | 85.6 | 93.3 |
+| Round robin | 123.1 | 88.0 | 103.1 |
+| Random | 125.4 | 92.1 | 107.8 |
 
-בנוסף, ממוצע על 4 seeds במבנה הדוגמה, שלנו מול הבסיס עם חנייה של מעלית פנויה:
+In addition, averaged over 4 seeds in the example building, ours versus the baseline with parking of an idle elevator:
 
-| שיטה | המתנה ממוצעת (ש׳) | זמן כולל ממוצע (ש׳) | קריאות חוזרות |
+| Method | Average wait (s) | Average total time (s) | Repeated calls |
 |---|---|---|---|
-| המעלית הקרובה | 60.3 | 100.4 | 2.2 |
-| **שלנו** | **41.0** | **71.7** | **0** |
+| Nearest elevator | 60.3 | 100.4 | 2.2 |
+| **Ours** | **41.0** | **71.7** | **0** |
 
-כלומר כ-29% מהר יותר. חנייה של מעלית פנויה כמעט לא שינתה (פחות משנייה), ושינוי נוסחת העלות לא נתן שיפור משכנע. סיכום: [docs/results.md](docs/results.md). הניסויים והמספרים המלאים: [docs/testing-strategy.md](docs/testing-strategy.md) ו-[docs/experiments.md](docs/experiments.md).
+That is about 29% faster. Parking an idle elevator made almost no difference (less than a second), and changing the cost formula did not give a convincing improvement. Summary: [docs/results.md](docs/results.md). The experiments and full numbers: [docs/testing-strategy.md](docs/testing-strategy.md) and [docs/experiments.md](docs/experiments.md).
 
-## האלגוריתם על ESP32
-אותו אלגוריתם רץ על ESP32 עם MicroPython (בסימולטור Wokwi החינמי באינטרנט). הקונסולה למטה מימין מראה את ההחלטות. פרטים והוראות: [esp32/README.md](esp32/README.md).
+## The algorithm on ESP32
+The same algorithm runs on an ESP32 with MicroPython (in the free online Wokwi simulator). The console at the bottom right shows the decisions. Details and instructions: [esp32/README.md](esp32/README.md).
 
-![האלגוריתם רץ על ESP32 עם MicroPython בסימולטור Wokwi](docs/images/wokwi-esp32-run.png)
+![The algorithm running on ESP32 with MicroPython in the Wokwi simulator](docs/images/wokwi-esp32-run.png)
 
-חיבור ה-WiFi בין הסימולציה ללוח נבדק מול לוח מדומה על המחשב: סימולציה שלמה נותנת בדיוק אותן שורות כמו כשהאלגוריתם רץ במחשב.
+The WiFi link between the simulation and the board was tested against a mock board on the computer: a full simulation gives exactly the same lines as when the algorithm runs on the computer.
 
-## מבנה הפרויקט
+## Project structure
 
-| נתיב | תוכן |
+| Path | Contents |
 |---|---|
-| `docs/CONTRACT.md` | החוזה המשותף של הכיתה (פורמטי ה-JSON). לא שינינו אותו |
-| `docs/problem.md` | הגדרת בעיית האופטימיזציה |
-| `docs/high-level-design.md` | רכיבים, זרימת נתונים, חיישנים |
-| `docs/low-level-design.md` | מחלקות והשיטות הציבוריות שלהן |
-| `docs/allocation-method.md` | שיטת ההקצאה |
-| `docs/testing-strategy.md` | איך בודקים, והניסויים שהרצנו |
-| `docs/results.md` | סיכום התוצאות |
-| `docs/experiments.md` | השיטה שלנו מול חמישה כללים אחרים, בשלושה מבנים (נוצר אוטומטית) |
-| `config/example.config.json` | בניין ומעליות לדוגמה (לפי החוזה) |
-| `simulator/generator.py` | יוצר את `requests.csv` |
-| `simulator/settings.py` | התוספות שלנו שאינן בחוזה (ערכי דוגמה) |
-| `simulator/motion.py` | חישובי תאוצה, מהירות והאטה |
-| `simulator/route_planner.py` | סדר העצירות לפי LOOK |
-| `simulator/passenger.py`, `simulator/elevator.py` | המעלית והנוסעים המדומים |
-| `simulator/allocation.py` | שתי שיטות ההקצאה: הבסיס והשיטה שלנו |
-| `simulator/baselines.py` | כללים פשוטים להשוואה (לסירוגין, הכי פחות עמוסה, אקראית, מעלית שבת) |
-| `simulator/simulation.py` | מריץ את השעון, שולח בקשות, כותב `output.csv` ו-`gui/data.js` |
-| `simulator/metrics.py` | מחשב מדדים מקובץ `output.csv` בלבד |
-| `simulator/experiments.py` | משווה את כל הכללים בשלושה מבנים וכותב את `docs/experiments.md` |
-| `simulator/compare_seeds.py`, `more_elevators.py`, `tune_cost.py` | ניסויים: כמה seeds, כמה מעליות, כוונון העלות |
-| `simulator/esp_link.py` | הצד של המחשב בחיבור ל-ESP32 |
-| `simulator/open_gui.py` | פותח את ה-GUI בדפדפן |
-| `esp32/` | מה שרץ על ה-ESP32 (שרת, מוח, דמו) והוראות |
-| `gui/` | התצוגה התלת-ממדית (`index.html`, נתונים, ספריית three.js) |
-| `tests/` | 115 בדיקות אוטומטיות |
+| `docs/CONTRACT.md` | The class's shared contract (the JSON formats). We did not change it |
+| `docs/problem.md` | Definition of the optimization problem |
+| `docs/high-level-design.md` | Components, data flow, sensors |
+| `docs/low-level-design.md` | Classes and their public methods |
+| `docs/allocation-method.md` | The allocation method |
+| `docs/testing-strategy.md` | How we test, and the experiments we ran |
+| `docs/results.md` | Summary of the results |
+| `docs/experiments.md` | Our method versus four other rules, in three buildings (generated automatically) |
+| `config/example.config.json` | Example building and elevators (per the contract) |
+| `simulator/generator.py` | Creates `requests.csv` |
+| `simulator/settings.py` | Our additions that are not in the contract (example values) |
+| `simulator/motion.py` | Acceleration, speed and deceleration calculations |
+| `simulator/route_planner.py` | Stop order according to LOOK |
+| `simulator/passenger.py`, `simulator/elevator.py` | The simulated elevator and passengers |
+| `simulator/allocation.py` | The two allocation methods: the baseline and our method |
+| `simulator/baselines.py` | Simple rules for comparison (round robin, least loaded, random) |
+| `simulator/simulation.py` | Runs the clock, sends requests, writes `output.csv` and `gui/data.js` |
+| `simulator/metrics.py` | Computes metrics from `output.csv` only |
+| `simulator/experiments.py` | Compares all the rules in three buildings and writes `docs/experiments.md` |
+| `simulator/compare_seeds.py`, `more_elevators.py`, `tune_cost.py` | Experiments: several seeds, several elevators, cost tuning |
+| `simulator/esp_link.py` | The computer's side of the link to the ESP32 |
+| `simulator/open_gui.py` | Opens the GUI in the browser |
+| `esp32/` | What runs on the ESP32 (server, brain, demo) and instructions |
+| `gui/` | The 3D display (`index.html`, data, the three.js library) |
+| `tests/` | 115 automated tests |
 
-## הרצה
-נדרש Python 3. מתיקיית הפרויקט (ב-Windows אפשר `py` במקום `python`):
+## Running
+Requires Python 3. From the project folder (on Windows you can use `py` instead of `python`):
 
 ```
-python simulator/generator.py       # יוצר את requests.csv
-python simulator/simulation.py      # מריץ את הכללים על אותן בקשות, כותב output.csv ו-gui/data.js (כשתי דקות)
-python simulator/open_gui.py        # פותח את ה-GUI בדפדפן
-python simulator/metrics.py         # מדדים מ-output.csv בלבד
-python simulator/compare_seeds.py   # כמה seeds, חנייה פועלת וכבויה (כשלוש דקות)
-python simulator/experiments.py     # כל הכללים, שלושה מבנים (כרבע שעה)
-python esp32/server.py              # ESP32 מדומה (בחלון אחר)...
-python simulator/simulation.py --esp 127.0.0.1:8266   # ...והסימולציה שואלת אותו
-python -m unittest discover tests   # הבדיקות
+python simulator/generator.py       # creates requests.csv
+python simulator/simulation.py      # runs the rules on the same requests, writes output.csv and gui/data.js (about two minutes)
+python simulator/open_gui.py        # opens the GUI in the browser
+python simulator/metrics.py         # metrics from output.csv only
+python simulator/compare_seeds.py   # several seeds, parking on and off (about three minutes)
+python simulator/experiments.py     # all the rules, three buildings (about a quarter of an hour)
+python esp32/server.py              # mock ESP32 (in another window)...
+python simulator/simulation.py --esp 127.0.0.1:8266   # ...and the simulation queries it
+python -m unittest discover tests   # the tests
 ```
 
-אם ה-GUI נפתח כטקסט במקום דף, הוא נפתח בעורך ולא בדפדפן. ב-PyCharm: קליק ימני על `gui/index.html`, ואז Open in, ואז Browser.
+If the GUI opens as text instead of a page, it was opened in an editor and not in a browser. In PyCharm: right-click `gui/index.html`, then Open in, then Browser.
 
-## התוספות שלנו לחוזה (`simulator/settings.py`)
-החוזה לא שונה. כל מה שהכיתה לא הגדירה ושדרוש לנו נמצא ב-`simulator/settings.py`. אלה ערכי דוגמה שאנחנו הוספנו (לא הוסכמו בכיתה), ואפשר לשנות אותם בחופשיות.
+## Our additions to the contract (`simulator/settings.py`)
+The contract was not changed. Everything the class did not define and that we need is in `simulator/settings.py`. These are example values that we added (not agreed in class), and they can be changed freely.
 
-| הגדרה | משמעות |
+| Setting | Meaning |
 |---|---|
-| `DURATION_S` | כמה זמן נוצרות בקשות חדשות (שניות) |
-| `DOOR_DWELL_S` | הדלת נסגרת אחרי כמה שניות בלי מעבר דרכה (מדמה את חיישן הדלת) |
-| `PASSENGER_WEIGHT_KG` | משקל נוסע, אקראי (ממוצע, סטיית תקן, מינימום). מדמה את חיישן המשקל |
-| `GROUP_ARRIVALS` | חלק מההגעות הן קבוצות (2 עד 4 אנשים) עם אותה קומת מוצא ויעד |
-| `TRAFFIC_PERIODS` | התנועה לאורך הזמן: שיא בוקר (עלייה מהלובי), תקופה רגילה, שיא ערב (ירידה ללובי), עם הגעות בדקה |
-| `PARK_AFTER_IDLE_S` | מעלית פנויה (דלתות סגורות, אין מה לעשות) ממתינה כל כך הרבה, ואז נוסעת לקומת ההמתנה שלה |
-| `IDLE_PARKING` | לכל מעלית ולכל תקופה: `"lobby"`, `"upper"` (אמצע החצי העליון של הקומות שלה) או `None` (נשארת). עכשיו: E1 בלובי בבוקר ולמעלה בערב, E2 נשארת |
+| `DURATION_S` | For how long new requests are generated (seconds) |
+| `DOOR_DWELL_S` | The door closes after this many seconds with no one passing through (simulates the door sensor) |
+| `PASSENGER_WEIGHT_KG` | Passenger weight, random (mean, standard deviation, minimum). Simulates the weight sensor |
+| `GROUP_ARRIVALS` | Some arrivals are groups (2 to 4 people) with the same source and destination floor |
+| `TRAFFIC_PERIODS` | Traffic over time: morning peak (going up from the lobby), a regular period, evening peak (going down to the lobby), with arrivals per minute |
+| `PARK_AFTER_IDLE_S` | An idle elevator (doors closed, nothing to do) waits this long, then goes to its waiting floor |
+| `IDLE_PARKING` | For each elevator and each period: `"lobby"`, `"upper"` (the middle of the upper half of its floors) or `None` (stays). Now: E1 in the lobby in the morning and upstairs in the evening, E2 stays |
 
-חנייה היא התנהגות של המעלית, לא של האלגוריתם (בחוזה אין הודעה שמזיזה מעלית בלי בקשה), ולכן היא זהה לכל כלל הקצאה. האלגוריתם לא רואה את ההגדרות האלה, חוץ מ-`DOOR_DWELL_S` שהוא משתמש בו כהערכה (ברירת מחדל 3 ש׳).
+Parking is behavior of the elevator, not of the algorithm (the contract has no message that moves an elevator without a request), so it is the same for every allocation rule. The algorithm does not see these settings, except for `DOOR_DWELL_S`, which it uses as an estimate (default 3 s).
 
-## החלטות תכנון
-- **שתי מעליות בדוגמה.** בדקנו 2, 3 ו-4 מעליות: יותר מעליות מזרזות את כל הכללים, אבל השיטה שלנו נשארת המהירה ביותר בפער דומה (16% עד 24%, ראו ניסוי 9 ב-[docs/testing-strategy.md](docs/testing-strategy.md)). לכן מספר המעליות לא משנה את המסקנה, ושמרנו על דוגמה קטנה.
-- **פייתון,** בכתיבה שמתאימה גם ל-ESP32 עם MicroPython.
-- **החוזה לא שונה** (הגרסה המקורית של הכיתה). התוספות שלנו רק ב-`settings.py`.
-- **האלגוריתם לא מקבל** בקשות עתידיות, וגם לא את משקל הנוסעים מראש.
-- **נוסע שלא הצליח להיכנס** שולח בקשה חדשה עם `request_id` חדש. האלגוריתם רואה אותה כבקשה נפרדת, והסימולטור שומר את הקשר ומודד מהקריאה הראשונה.
+## Design decisions
+- **Two elevators in the example.** We tested 2, 3 and 4 elevators: more elevators speed up all the rules, but our method stays the fastest by a similar margin (16% to 24%, see experiment 9 in [docs/testing-strategy.md](docs/testing-strategy.md)). So the number of elevators does not change the conclusion, and we kept the example small.
+- **Python,** written in a style that also suits ESP32 with MicroPython.
+- **The contract was not changed** (the class's original version). Our additions are only in `settings.py`.
+- **The algorithm does not receive** future requests, nor the passengers' weight in advance.
+- **A passenger who could not get in** sends a new request with a new `request_id`. The algorithm sees it as a separate request, and the simulator keeps the link and measures from the first call.
 
-## סטטוס מול סעיפי המטלה
+## Status against the assignment items
 
-| # | סעיף | איפה |
+| # | Item | Where |
 |---|---|---|
-| 1 | ריפו | GitHub |
-| 2 | הגדרת בעיית האופטימיזציה | `docs/problem.md` |
-| 3 | תכנון עליון | `docs/high-level-design.md` |
-| 4 | תכנון נמוך | `docs/low-level-design.md` |
-| 5 | שיטת ההקצאה | `docs/allocation-method.md`, `simulator/allocation.py` |
-| 6 | פרמטרי הסימולציה ב-JSON (מוסכם בכיתה) | `docs/CONTRACT.md`, `config/example.config.json`, ותוספותינו ב-`simulator/settings.py` |
-| 7 | רשימת בקשות לפי זמן ומחולל | `simulator/generator.py`, `requests.csv` |
-| 8 | סימולציה מלאה ו-GUI | `simulator/simulation.py`, `gui/` |
-| 9 | אסטרטגיית בדיקות | `docs/testing-strategy.md`, `tests/` |
-| 10 | פלט הסימולטור באותו פורמט, עם שורה לכל עצירה | `output.csv` (פורמט החוזה) |
-| 11 | האלגוריתם על ESP32 | `esp32/` (דמו על MicroPython ב-Wokwi, וחיבור WiFi מול לוח מדומה) |
-| 12 | סיכום התוצאות | `docs/results.md` |
+| 1 | Repo | GitHub |
+| 2 | Definition of the optimization problem | `docs/problem.md` |
+| 3 | High-level design | `docs/high-level-design.md` |
+| 4 | Low-level design | `docs/low-level-design.md` |
+| 5 | Allocation method | `docs/allocation-method.md`, `simulator/allocation.py` |
+| 6 | Simulation parameters in JSON (agreed in class) | `docs/CONTRACT.md`, `config/example.config.json`, and our additions in `simulator/settings.py` |
+| 7 | Request list by time, and a generator | `simulator/generator.py`, `requests.csv` |
+| 8 | Full simulation and GUI | `simulator/simulation.py`, `gui/` |
+| 9 | Testing strategy | `docs/testing-strategy.md`, `tests/` |
+| 10 | Simulator output in the same format, with a row for each stop | `output.csv` (contract format) |
+| 11 | The algorithm on ESP32 | `esp32/` (MicroPython demo in Wokwi, and a WiFi link to a mock board) |
+| 12 | Summary of the results | `docs/results.md` |

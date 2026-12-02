@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="he" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>סימולציית מעליות</title>
+<title>Elevator Simulation</title>
 <style>
   :root { --bg:#eef2f6; --panel:#fff; --text:#1d2733; --muted:#66727f; --line:#d5dbe1; --accent:#2f7de1;
           --sky1:#bcd7f0; --sky2:#eef5fb; --chip:rgba(255,255,255,.88); }
@@ -37,13 +37,13 @@
   .compare[hidden] { display:none; }
   .compare table { border-collapse:collapse; font-variant-numeric:tabular-nums; }
   .compare th, .compare td { padding:3px 10px; text-align:center; border-bottom:1px solid var(--line); }
-  .compare th:first-child, .compare td:first-child { text-align:right; }
+  .compare th:first-child, .compare td:first-child { text-align:left; }
   .compare tr.ours td { font-weight:700; color:var(--accent); }
   .compare p { margin:8px 0 0; color:var(--muted); font-size:12px; }
   .view { position:relative; flex:1; min-height:0; direction:ltr;
           background:linear-gradient(var(--sky1), var(--sky2)); }
   .view canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
-  .hud { position:absolute; left:10px; right:10px; display:flex; gap:8px; pointer-events:none; direction:rtl; }
+  .hud { position:absolute; left:10px; right:10px; display:flex; gap:8px; pointer-events:none; direction:ltr; }
   .hud.top { top:10px; }
   .hud.bottom { bottom:10px; flex-direction:column; align-items:flex-start; gap:4px; }
   .chip { background:var(--chip); border:1px solid var(--line); border-radius:8px; padding:4px 10px; }
@@ -61,22 +61,22 @@
 </head>
 <body>
 <div class="top">
-  <h1>סימולציית מעליות</h1>
-  <button id="play">הפעל</button>
-  <label class="speed">מהירות <select id="speed" aria-label="מהירות">
+  <h1>Elevator Simulation</h1>
+  <button id="play">Play</button>
+  <label class="speed">Speed <select id="speed" aria-label="Speed">
     <option value="1">1x</option><option value="5">5x</option><option value="10">10x</option>
     <option value="20" selected>20x</option><option value="60">60x</option><option value="200">200x</option>
   </select></label>
-  <input id="slider" type="range" min="0" max="1" step="0.1" value="0" aria-label="זמן">
+  <input id="slider" type="range" min="0" max="1" step="0.1" value="0" aria-label="Time">
   <span class="clock" id="clock">0:00</span>
-  <button id="compareBtn">השוואת כל הכללים</button>
+  <button id="compareBtn">Compare all rules</button>
 </div>
 <div class="compare" id="compare" hidden></div>
-<div class="hint"><b>20x</b> = כל שנייה אמיתית היא 20 שניות בסימולציה.
-  <b>E1 3/13</b> = 3 אנשים במעלית, ומותר עד 13 (ליד זה מוצג גם המשקל בק״ג, שגם הוא מוגבל).
-  המספר מעל כל אדם הוא הקומה שאליה הוא רוצה להגיע.
-  <span style="color:#3b82f6">כחול = עולה</span>, <span style="color:#d98a00">כתום = יורד</span>.
-  אותם נוסעים בדיוק בשני הבניינים. בתפריט שמעל כל בניין אפשר לבחור כלל הקצאה אחר.</div>
+<div class="hint"><b>20x</b> = every real second is 20 simulated seconds.
+  <b>E1 3/13</b> = 3 people in the elevator, up to 13 allowed (the weight in kg is shown next to it and is limited too).
+  The number above each person is the floor they want to go to.
+  <span style="color:#3b82f6">Blue = going up</span>, <span style="color:#d98a00">orange = going down</span>.
+  Exactly the same passengers in both buildings. The menu above each building picks a different allocation rule.</div>
 <p id="error"></p>
 <div class="panels" id="panels"></div>
 
@@ -85,20 +85,18 @@
 <script>
 "use strict";
 const NAMES = {
-  nearest: "בסיס להשוואה: המעלית הקרובה", lowest: "השיטה שלנו: תוספת הזמן הנמוכה ביותר",
-  least_loaded: "הכי פחות עמוסה", round_robin: "לסירוגין (Round Robin)", random: "אקראית",
-  shabbat: "מעלית שבת (עוצרת בכל קומה)"
+  nearest: "Baseline: nearest elevator", lowest: "Our method: lowest added time",
+  least_loaded: "Least loaded", round_robin: "Round robin", random: "Random"
 };
 // What each rule does, and what it looks like in the movement
 const ABOUT = {
-  nearest: "שולחת למעלית שהכי קרובה לנוסע, בלי להתחשב בכמה היא עמוסה או לאן היא נוסעת. התנועה: מעלית שנוסעת רחוק עוצרת בדרך בשביל נוסעים חדשים, ומי שכבר בפנים מתעכב.",
-  lowest: "לכל מעלית מחשבת כמה זמן ייקח לנוסע החדש וכמה היא תעכב את מי שכבר בדרך, ובוחרת את הזולה ביותר. התנועה: מעלית שבדרך לקומה גבוהה לא עוצרת לקפיצה קצרה, אם יש מעלית אחרת שיכולה לקחת אותו.",
-  least_loaded: "שולחת למעלית עם הכי מעט נוסעים משובצים, בלי להסתכל איפה היא. התנועה: המעליות מתחלקות בעומס, אבל לפעמים המעלית שנשלחת רחוקה מהנוסע.",
-  round_robin: "מחלקת בקשות בתור: הראשונה למעלית אחת, השנייה לאחרת, וכן הלאה, בלי לבדוק מצב. התנועה: נראית מקרית, ומעלית יכולה לרוץ ממקום רחוק בזמן שהאחרת קרובה.",
-  random: "בוחרת מעלית באקראי לכל בקשה. התנועה: מעליות שנוסעות הלוך ושוב בלי סדר, ולפעמים זו שבחרה רחוקה מאוד.",
-  shabbat: "מעלית שבת: עולה ויורדת כל הזמן ועוצרת בכל קומה, בלי קשר לבקשות. התנועה: כל המעליות מסתובבות בלי הפסקה, והנוסע מחכה שתגיע אליו בכיוון הנכון. איטית מאוד, אבל לא דורשת שום חישוב."
+  nearest: "Sends the elevator closest to the passenger, ignoring how loaded it is or where it is heading. Movement: an elevator on a long trip stops on the way for new passengers, and the people already inside are delayed.",
+  lowest: "For each elevator it computes how long the new passenger would take and how much it would delay the people already on the way, and picks the cheapest. Movement: an elevator heading to a high floor does not stop for a short hop if another elevator can take it.",
+  least_loaded: "Sends the elevator with the fewest assigned passengers, without looking at where it is. Movement: the load is shared, but the elevator sent is sometimes far from the passenger.",
+  round_robin: "Deals requests in turn: the first to one elevator, the second to the other, and so on, without checking their state. Movement: looks arbitrary, and an elevator may run from far away while the other one is close.",
+  random: "Picks a random elevator for each request. Movement: elevators drive back and forth without order, and the one chosen is sometimes very far away."
 };
-const ORDER = ["nearest", "lowest", "least_loaded", "round_robin", "random", "shabbat"];
+const ORDER = ["nearest", "lowest", "least_loaded", "round_robin", "random"];
 const UP = 0x3b82f6, DOWN = 0xf59e0b;
 
 // --- motion: the same formulas as simulator/motion.py ---
@@ -213,11 +211,11 @@ function makePanel(name, run, config, choices, onPick, weights) {
 
   const section = document.createElement("section");
   section.className = "panel";
-  section.innerHTML = '<h2><select class="rule" aria-label="כלל הקצאה"></select></h2><div class="about"></div>' +
+  section.innerHTML = '<h2><select class="rule" aria-label="Allocation rule"></select></h2><div class="about"></div>' +
     '<div class="view"><div class="hud top">' +
-    '<div class="chip"><b data-k="done">0</b><span>הגיעו</span></div>' +
-    '<div class="chip"><b data-k="wait">-</b><span>המתנה ממוצעת (ש׳)</span></div>' +
-    '<div class="chip"><b data-k="total">-</b><span>זמן כולל ממוצע (ש׳)</span></div></div>' +
+    '<div class="chip"><b data-k="done">0</b><span>Arrived</span></div>' +
+    '<div class="chip"><b data-k="wait">-</b><span>Average wait (s)</span></div>' +
+    '<div class="chip"><b data-k="total">-</b><span>Average total time (s)</span></div></div>' +
     '<div class="hud bottom"></div></div>';
   section.querySelector(".about").textContent = ABOUT[name] || "";
   const menu = section.querySelector("select.rule");
@@ -377,11 +375,11 @@ function makePanel(name, run, config, choices, onPick, weights) {
       c.label.material = labelMaterial(id + " · " + inside.length + "/" + maxP + " · " + Math.round(kg) + "kg",
                                        fullPersons || fullKg ? "#b91c1c" : "#1e3a8a", "#fff");
       c.label.position.set(c.x, y + H + 0.6, 1.5);
-      const where = pos.heading === "up" ? "נוסעת למעלה" : pos.heading === "down" ? "נוסעת למטה"
-        : pos.heading !== null ? "נוסעת לקומה " + pos.heading : "ממתינה בקומה " + Math.round(pos.floor);
+      const where = pos.heading === "up" ? "going up" : pos.heading === "down" ? "going down"
+        : pos.heading !== null ? "going to floor " + pos.heading : "waiting at floor " + Math.round(pos.floor);
       lines.push('<div class="elev"><b>' + id + '</b> · ' +
-        '<span class="' + (fullPersons ? "over" : "") + '">' + inside.length + '/' + maxP + ' אנשים</span> · ' +
-        '<span class="' + (fullKg ? "over" : "") + '">' + Math.round(kg) + '/' + maxKg + ' ק״ג</span> · ' + where + '</div>');
+        '<span class="' + (fullPersons ? "over" : "") + '">' + inside.length + '/' + maxP + ' people</span> · ' +
+        '<span class="' + (fullKg ? "over" : "") + '">' + Math.round(kg) + '/' + maxKg + ' kg</span> · ' + where + '</div>');
     });
     for (let i = used; i < pool.length; i++) pool[i].g.visible = false;
     status.innerHTML = lines.join("");
@@ -410,7 +408,7 @@ function start() {
   const data = window.SIM_DATA;
   if (!data) {
     document.getElementById("error").textContent =
-      "אין נתונים. יש להריץ: python simulator/simulation.py (הוא יוצר את gui/data.js).";
+      "No data. Run: python simulator/simulation.py (it creates gui/data.js).";
     return;
   }
   const available = ORDER.filter(n => data.runs[n]).concat(Object.keys(data.runs).filter(n => !ORDER.includes(n)));
@@ -436,7 +434,7 @@ function start() {
     }
     if (observer) observer.observe(p.view);
   }
-  // The page opens with the baseline and ours. #l=shabbat&r=lowest picks others (handy for a link)
+  // The page opens with the baseline and ours. #l=random&r=lowest picks others (handy for a link)
   const pick = (key, fallback) => { const m = new RegExp(key + "=([a-z_]+)").exec(location.hash); return m && data.runs[m[1]] ? m[1] : fallback; };
   [pick("l", "nearest"), pick("r", "lowest")].forEach((name, i) => mount(i, name));
   const endOf = () => Math.max(...panels.map(p => p.end));
@@ -453,7 +451,7 @@ function start() {
   function render() {
     slider.value = t;
     const m = Math.floor(t / 60), s = Math.floor(t % 60);
-    clock.textContent = m + ":" + String(s).padStart(2, "0") + " / " + Math.ceil(slider.max / 60) + " דקות";
+    clock.textContent = m + ":" + String(s).padStart(2, "0") + " / " + Math.ceil(slider.max / 60) + " min";
     for (const p of panels) p.draw(t);
   }
   function tick(now) {
@@ -461,13 +459,13 @@ function start() {
     if (last !== null) t = Math.min(+slider.max, t + (now - last) / 1000 * +speed.value);
     last = now;
     render();
-    if (t >= +slider.max) { playing = false; playBtn.textContent = "הפעל"; return; }
+    if (t >= +slider.max) { playing = false; playBtn.textContent = "Play"; return; }
     requestAnimationFrame(tick);
   }
   playBtn.onclick = () => {
     if (t >= +slider.max) t = 0;
     playing = !playing; last = null;
-    playBtn.textContent = playing ? "השהה" : "הפעל";
+    playBtn.textContent = playing ? "Pause" : "Play";
     if (playing) requestAnimationFrame(tick);
   };
   slider.oninput = () => { t = +slider.value; render(); };
@@ -484,12 +482,12 @@ function start() {
     if (!compare.hidden) { compare.hidden = true; return; }
     const sums = data.summaries || {};
     const rows = available.filter(n => sums[n]).sort((a, b) => sums[a].avg_total_s - sums[b].avg_total_s);
-    compare.innerHTML = '<table><tr><th>כלל (השעה הזו, אותם נוסעים)</th><th>המתנה ממוצעת (ש׳)</th>' +
-      '<th>זמן כולל ממוצע (ש׳)</th><th>קריאות חוזרות</th></tr>' +
+    compare.innerHTML = '<table><tr><th>Rule (this hour, same passengers)</th><th>Average wait (s)</th>' +
+      '<th>Average total time (s)</th><th>Repeated calls</th></tr>' +
       rows.map(n => '<tr' + (n === "lowest" ? ' class="ours"' : '') + '><td>' + (NAMES[n] || n) + '</td><td>' +
         sums[n].avg_wait_s.toFixed(1) + '</td><td>' + sums[n].avg_total_s.toFixed(1) + '</td><td>' +
         sums[n].repeated_calls + '</td></tr>').join("") +
-      '</table><p>ממוין לפי זמן כולל, הטוב ביותר ראשון. זו שעה אחת בלבד. הממוצעים על כמה seeds ומבנים נמצאים ב-docs/experiments.md.</p>';
+      '</table><p>Sorted by total time, best first. This is one hour only. Averages over several seeds and buildings are in docs/experiments.md.</p>';
     compare.hidden = false;
   };
   if (/compare/.test(location.hash)) document.getElementById("compareBtn").onclick();
@@ -497,7 +495,7 @@ function start() {
   refit();
 }
 try { start(); } catch (e) {
-  document.getElementById("error").textContent = "התצוגה התלת-ממדית לא הצליחה להיפתח: " + e.message;
+  document.getElementById("error").textContent = "The 3D view could not be opened: " + e.message;
 }
 </script>
 </body>

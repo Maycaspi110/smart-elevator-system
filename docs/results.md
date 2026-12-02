@@ -1,61 +1,60 @@
-# תוצאות
+# Results
 
-סיכום קצר של המטלה (סעיף 12).
+A short summary of the assignment (section 12).
 
-## מה בנינו
-- מחולל בקשות, סימולטור (מעליות עם תנועה, דלתות, כניסה ויציאה של נוסעים ומשקל), ושתי שיטות הקצאה עם אותו ממשק.
-- **שיטת הבסיס להשוואה:** המעלית הקרובה שלא צפויה להיות מלאה.
-- **השיטה שלנו:** המעלית עם העלות הנמוכה ביותר, כאשר עלות = הזמן של הנוסע החדש + העיכוב שהעצירות החדשות גורמות לנוסעים שכבר משובצים לאותה מעלית.
-- GUI תלת-ממדי שמראה כל שני כללים זה לצד זה על אותם נוסעים, סקריפט שמחשב את המדדים מ-`output.csv` בלבד, וחלק ה-ESP32: שרת קטן שמריץ את השיטה שלנו ועונה לסימולטור ב-WiFi.
+## What we built
+- A request generator, a simulator (elevators with motion, doors, passengers boarding and exiting, and weight), and two allocation methods with the same interface.
+- **The baseline method for comparison:** the nearest elevator that is not expected to be full.
+- **Our method:** the elevator with the lowest cost, where cost = the new passenger's time + the delay that the new stops cause to passengers already assigned to that elevator.
+- A 3D GUI that shows any two rules side by side on the same passengers, a script that computes the metrics from `output.csv` alone, and the ESP32 part: a small server that runs our method and answers the simulator over WiFi.
 
-## ההגדרות
-- **מבנה הדוגמה:** קומות -2 עד 20, שתי מעליות. E1 עוצרת בכל הקומות. E2 מהירה יותר ומדלגת על הקומות 1 עד 9 ועל המרתף. בדקנו גם 3 ו-4 מעליות: מעליות נוספות מזרזות את כל הכללים, אבל השיטה שלנו נשארת המהירה ביותר, בפער דומה. לכן שתיים מספיקות לדוגמה.
-- **שעה מדומה אחת:** שיא בוקר (בעיקר עלייה מהלובי), תקופה רגילה, ושיא ערב (בעיקר ירידה ללובי). כ-240 עד 300 בקשות בריצה, חלקן קבוצות של 2 עד 4 אנשים.
-- **חנייה:** מעלית E1 פנויה ממתינה בלובי בבוקר ובחצי העליון בערב. פרטים: `simulator/settings.py`.
+## The setup
+- **The example building:** floors -2 to 20, two elevators. E1 stops at all floors. E2 is faster and skips floors 1 to 9 and the basement. We also tested 3 and 4 elevators: additional elevators speed up all the rules, but our method remains the fastest, with a similar gap. So two are enough for the example.
+- **One simulated hour:** a morning peak (mostly going up from the lobby), a regular period, and an evening peak (mostly going down to the lobby). About 240 to 300 requests per run, some of them groups of 2 to 4 people.
+- **Parking:** an idle E1 waits in the lobby in the morning and in the upper half in the evening. Details: `simulator/settings.py`.
 
-## התוצאה העיקרית
-ממוצע על 4 seeds (כל seed נותן בקשות ונוסעים אחרים). הזמנים בשניות, מהקריאה הראשונה עד ההגעה ליעד.
+## The main result
+Average over 4 seeds (each seed gives different requests and passengers). Times in seconds, from the first call until arrival at the destination.
 
-| שיטה | המתנה ממוצעת | זמן כולל ממוצע | קריאות חוזרות (בריצה) |
+| Method | Average wait | Average total time | Repeated calls (per run) |
 |---|---|---|---|
-| המעלית הקרובה (בסיס להשוואה) | 60.3 | 100.4 | 2.2 |
-| **תוספת הזמן הנמוכה ביותר (שלנו)** | **41.0** | **71.7** | **0** |
+| Nearest elevator (comparison baseline) | 60.3 | 100.4 | 2.2 |
+| **Lowest added time (ours)** | **41.0** | **71.7** | **0** |
 
-השיטה שלנו מהירה בכ-**29%** בזמן הכולל ובכ-32% בהמתנה, והיא הייתה טובה יותר בכל seed (זמן כולל 69 עד 75 שניות מול 97 עד 103 שניות). לשחזור: `python simulator/compare_seeds.py`.
+Our method is about **29%** faster in total time and about 32% faster in waiting, and it was better in every seed (total time 69 to 75 seconds versus 97 to 103 seconds). To reproduce: `python simulator/compare_seeds.py`.
 
-## מה למדנו
-1. **בחירה לפי מרחק לא מספיקה.** המעלית הקרובה יכולה להיות בדרך לקומה גבוהה עם נוסעים, ועצירה לקפיצה קצרה מעכבת את כולם. העלות שלנו כוללת את העיכוב הזה, ולכן קפיצה קצרה הולכת למעלית פנויה, ונוסע שנוסע באותו כיוון כמו מעלית עסוקה משובץ איתה.
-2. **הקיבולת חשובה.** בלי בדיקה של מעליות שצפויות להיות מלאות, הרבה נוסעים נדחו ונאלצו לקרוא שוב. אפילו שיטת הבסיס הייתה צריכה את הבדיקה הזו כדי להיות סבירה.
-3. **הבניין צריך להתאים לעומס.** עם עומס הדוגמה המקורי (10 הגעות בדקה בשיאים) שתי מעליות לא עמדו בו, וכל השיטות היו איטיות מאוד. הורדנו את העומס ב-`settings.py`. בעומס כבד יותר (7 בדקה) השיטה שלנו נשארה יציבה (4 קריאות חוזרות מול 314 אצל שיטת הבסיס, לפני התיקון שלה).
-4. **החנייה לא עזרה.** ניסינו לובי בבוקר וחצי עליון בערב. ההפרש היה פחות משנייה, כנראה כי המעליות כמעט אף פעם לא פנויות בשעות השיא. השארנו אותה כהתנהגות ריאליסטית.
-5. **הבדיקה של חלק ה-ESP32 חשפה שני באגים אמיתיים** באופן שבו האלגוריתם עוקב אחרי המעליות (ראו בסוף פרק הניסויים ב-[testing-strategy.md](testing-strategy.md)). שניהם תוקנו, והמספרים כאן נמדדו אחרי התיקונים.
-6. **משקל ומספר נוסעים:** המגבלה האמיתית היא המשקל, והאלגוריתם משתמש בו (אם המעלית מדווחת אותו), בנוסף למספר הנוסעים. בנתונים שלנו מספר הנוסעים מגיע למגבלה קודם (13 נוסעים של כ-70 ק״ג הם כ-910 ק״ג, מתחת ל-1000), ולכן המשקל כמעט אף פעם לא מכריע.
+## What we learned
+1. **Choosing by distance is not enough.** The nearest elevator may be on its way to a high floor with passengers, and stopping for a short hop delays everyone. Our cost includes that delay, so a short hop goes to an idle elevator, and a passenger traveling in the same direction as a busy elevator is assigned to it.
+2. **Capacity matters.** Without a check for elevators expected to be full, many passengers were rejected and had to call again. Even the baseline method needed this check to be reasonable.
+3. **The building has to match the load.** With the original example load (10 arrivals per minute at peaks) two elevators could not cope, and all the methods were very slow. We lowered the load in `settings.py`. Under a heavier load (7 per minute) our method stayed stable (4 repeated calls versus 314 for the baseline, before its fix).
+4. **Parking did not help.** We tried the lobby in the morning and the upper half in the evening. The difference was under a second, probably because the elevators are almost never idle at peak hours. We kept it as realistic behavior.
+5. **Testing the ESP32 part exposed two real bugs** in how the algorithm tracks the elevators (see the end of the experiments section in [testing-strategy.md](testing-strategy.md)). Both were fixed, and the numbers here were measured after the fixes.
+6. **Weight and passenger count:** the real limit is weight, and the algorithm uses it (if the elevator reports it), in addition to the passenger count. In our data the passenger count reaches the limit first (13 passengers of about 70 kg is about 910 kg, below 1000), so weight almost never decides.
 
-## השיטה שלנו מול כללים אחרים
-השווינו גם לכלל "לסירוגין" (round robin), "הכי פחות עמוסה", "אקראית", ו"מעלית שבת" (עוצרת בכל קומה, עולה ויורדת, בלי קשר לבקשות), בשלושה מבנים (3 seeds). זמן כולל ממוצע בשניות:
+## Our method versus other rules
+We also compared against "round robin", "least loaded" and "random", in three setups (3 seeds). Average total time in seconds:
 
-| כלל | מבנה הדוגמה | שתי מעליות זהות | מעלית מהירה ואיטית |
+| Rule | Example building | Two identical elevators | Fast and slow elevator |
 |---|---|---|---|
-| **תוספת הזמן הנמוכה ביותר (שלנו)** | **73.3** | **70.8** | **65.6** |
-| המעלית הקרובה (בסיס) | 101.1 | 83.4 | 95.5 |
-| הכי פחות עמוסה | 80.2 | 85.6 | 93.3 |
-| לסירוגין | 123.1 | 88.0 | 103.1 |
-| אקראית | 125.4 | 92.1 | 107.8 |
-| מעלית שבת | 490.5 | 520.7 | 463.6 |
+| **Lowest added time (ours)** | **73.3** | **70.8** | **65.6** |
+| Nearest elevator (baseline) | 101.1 | 83.4 | 95.5 |
+| Least loaded | 80.2 | 85.6 | 93.3 |
+| Round robin | 123.1 | 88.0 | 103.1 |
+| Random | 125.4 | 92.1 | 107.8 |
 
-השיטה שלנו המהירה ביותר בשלושתם. הפער הגדול ביותר (30%) הוא כשמעלית אחת מהירה והאחרת איטית, כי השיטה שלנו משתמשת במהירות של כל מעלית בהערכה. פירוט נוסף: [experiments.md](experiments.md).
+Our method is the fastest in all three. The largest gap (30%) is when one elevator is fast and the other slow, because our method uses each elevator's speed in its estimate. More detail: [experiments.md](experiments.md).
 
-(טבלת ה-GUI מתייחסת לשעה אחת בלבד, ושם "הכי פחות עמוסה" כמעט שווה לשיטה שלנו: 77.7 מול 78.8 שניות. הממוצעים על כמה seeds ומבנים שלמעלה הם ההשוואה ההוגנת.)
+(The GUI table covers a single hour only, and there "least loaded" is almost equal to our method: 77.7 versus 78.8 seconds. The averages over several seeds and setups above are the fair comparison.)
 
-כל הניסויים, עם מספרים, נמצאים ב-[testing-strategy.md](testing-strategy.md).
+All the experiments, with numbers, are in [testing-strategy.md](testing-strategy.md).
 
-## מגבלות
-- בניין אחד, דפוס תנועה אחד, ומספר seeds קטן. כ-29% זו אינדיקציה טובה, לא הבטחה לבניינים אחרים.
-- האלגוריתם מחליט פעם אחת לכל בקשה ולא משנה את דעתו. בקשה מאוחרת יותר יכולה להפוך החלטה קודמת לפחות טובה.
-- ההערכה מתייחסת למעלית בתנועה כאילו התחילה מעמידה בקומה האחרונה שדווחה, ומשתמשת בזמן הכניסה הממוצע.
-- משקלי הנוסעים הם ערכים אקראיים שהמצאנו (`settings.py`), לא מדידות.
-- האלגוריתם רץ על MicroPython גרסה 1.21.0 בסימולטור ה-ESP32 של Wokwi וקיבל את אותן שלוש החלטות כמו במחשב. חלק הרשת (השרת שמדבר עם הסימולציה) נבדק רק מול לוח מדומה על המחשב. לא הרצנו כלום על לוח ESP32 פיזי.
+## Limitations
+- One building, one traffic pattern, and a small number of seeds. About 29% is a good indication, not a promise for other buildings.
+- The algorithm decides once per request and does not change its mind. A later request can make an earlier decision less good.
+- The estimate treats a moving elevator as if it started from rest at the last reported floor, and uses the average boarding time.
+- Passenger weights are random values we made up (`settings.py`), not measurements.
+- The algorithm ran on MicroPython version 1.21.0 in the Wokwi ESP32 simulator and made the same three decisions as on the PC. The network part (the server that talks to the simulation) was tested only against a simulated board on the PC. We did not run anything on a physical ESP32 board.
 
-## מה עוד אפשר
-- להריץ על ESP32 פיזי (השלבים ב-`esp32/README.md`).
-- לנסות בניינים אחרים ודפוסי תנועה אחרים.
+## What else could be done
+- Run on a physical ESP32 (the steps are in `esp32/README.md`).
+- Try other buildings and other traffic patterns.
