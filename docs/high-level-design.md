@@ -41,6 +41,7 @@ The allocation method is developed and tested first on the computer, and then ru
 - **Speed and position:** an encoder on the motor, or a floor sensor at each floor. From this the ESP32 computes the last floor the elevator passed and reports it in `floor`. In the simulator this is `Elevator.position()` and `motion.py` (constant acceleration, constant speed and deceleration).
 - **Door obstruction:** an infrared beam (or a light curtain) across the doorway. As long as the beam is blocked, the door does not close and the timer restarts. In the simulator this is `door_dwell_s`: the door closes only after a few seconds with no one passing through.
 - **Weight:** weight sensors under the cabin floor, read through an HX711 amplifier connected to the ESP32. The ESP32 sums the readings, subtracts the empty cabin's weight and reports `load_kg`. If it is greater than `max_weight_kg`, the last one to enter gets out and sends a new request. In the simulator each passenger has a random weight (`PASSENGER_WEIGHT_KG` in `settings.py`), and the elevator adds it when the passenger enters.
+- **Vibrations:** an accelerometer on the cabin, used for safety and maintenance (detecting a fault in the doors, the rails or the motor). It does not affect which elevator is chosen, the contract has no field for it, and we did not simulate it.
 - The contract has no field for the door sensor. It affects only timing, and the algorithm learns about it from `ElevatorState`.
 
 ## Point to clarify in class

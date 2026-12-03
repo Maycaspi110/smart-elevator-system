@@ -135,6 +135,7 @@ Additional functions: `parking_floor`, `period_at`, `save_gui_data` (writes `gui
 ## baselines.py, experiments.py and related files
 - `baselines.py`: `RoundRobin`, `LeastLoaded` and `RandomChoice`, with the same `update_state` and `allocate` (PC only, not for the ESP32).
 - `experiments.py`: runs all the rules on three building setups and writes `docs/experiments.md`.
+- `benchmark_crites.py`: rebuilds the setup of Crites & Barto (1998), runs our rules on it and writes `docs/benchmark-crites-barto.md`.
 - `more_elevators.py`: tests 2, 3 and 4 elevators. `tune_cost.py`: an experiment tuning the cost formula. `compare_seeds.py`: several seeds, with and without parking.
 
 ## metrics.py

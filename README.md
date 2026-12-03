@@ -122,7 +122,7 @@ The WiFi link between the simulation and the board was tested against a mock boa
 | `simulator/open_gui.py` | Opens the GUI in the browser |
 | `esp32/` | What runs on the ESP32 (server, brain, demo) and instructions |
 | `gui/` | The 3D display (`index.html`, data, the three.js library) |
-| `tests/` | 115 automated tests |
+| `tests/` | 107 automated tests |
 
 ## Running
 Requires Python 3. From the project folder (on Windows you can use `py` instead of `python`):
