@@ -51,6 +51,9 @@ All the experiments, with numbers, are in [testing-strategy.md](testing-strategy
 ## Comparison with a published paper
 We rebuilt the setup of Crites & Barto (1998): 10 floors, 4 cars, a one-hour down-peak with their arrival rates, 30 seeds. In system time (wait plus ride) our method is 41 to 44 s, against 47 to 59 s for the classical controllers in the paper and 42 to 45 s for their best learned controller, so it is competitive with them. In average wait their learned controller is 3 to 5 s better than ours. Caveats: their controllers do not know the destination and ours does, and the paper does not say whether the arrival rates are per floor or for the whole building (we ran both). Details: [benchmark-crites-barto.md](benchmark-crites-barto.md).
 
+## The assignment's papers
+We could read only one of the five papers listed in the assignment in full (the publishers blocked the others), and none gave numbers we could reproduce. What we could and could not verify is in [related-work.md](related-work.md). One result: parking of idle elevators, which paper 2 reports as a gain of more than 24% in waiting time, changes almost nothing in our busy hour but cuts the average wait by about 17% (our method) to 27% (nearest elevator) when the building is very quiet ([light-load-parking.md](light-load-parking.md)).
+
 ## Limitations
 - One building, one traffic pattern, and a small number of seeds. About 29% is a good indication, not a promise for other buildings.
 - The algorithm decides once per request and does not change its mind. A later request can make an earlier decision less good.
