@@ -2,7 +2,7 @@
 
 The assignment lists five academic papers. This page says, for each one, what we could verify and how it relates to our algorithm. Blog posts and videos in the same list are general background and are not compared.
 
-**Honest limits.** The publisher sites of papers 1, 2, 4 and 5 returned an access error (HTTP 403) when we tried to read them, so for those we only know the bibliographic data and, for some, the abstract. Papers 3 and 4 were read in full. No paper gave numbers we could reproduce and check, except through the separate comparison with Crites & Barto (1998) in [benchmark-crites-barto.md](benchmark-crites-barto.md).
+**What we read.** The publisher sites blocked our tools (HTTP 403), so the text of papers 1, 2, 4 and 5 was opened in a browser by a team member. Paper 4 and paper 3 were read in full. For papers 1 and 5 we only have the conclusion section, and for paper 2 the abstract and Figure 9. Only paper 4 has results in a form we can relate to ours. The other numeric comparison is with Crites & Barto (1998), in [benchmark-crites-barto.md](benchmark-crites-barto.md).
 
 | # | Paper | Problem | What we could verify | Comparison with ours |
 |---|---|---|---|---|
