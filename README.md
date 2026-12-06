@@ -90,7 +90,7 @@ The same algorithm runs on an ESP32 with MicroPython (in the free online Wokwi s
 
 ![The algorithm running on ESP32 with MicroPython in the Wokwi simulator](docs/images/wokwi-esp32-run.png)
 
-The WiFi link between the simulation and the board was tested against a mock board on the computer: a full simulation gives exactly the same lines as when the algorithm runs on the computer.
+The WiFi link was first tested against a mock board on the computer. We also ran it on a **physical board**: an ESP32-C6-Zero with MicroPython v1.29.0, connected over WiFi (a phone hotspot at 2.4 GHz) to the simulation on a PC. All 232 requests of the hour were answered by the board, and the output was identical to the run on the PC. Each decision took 70 ms on average (median 45 ms, 95% under 221 ms, longest 403 ms), including the WiFi round trip.
 
 ## Project structure
 
@@ -182,5 +182,5 @@ Parking is behavior of the elevator, not of the algorithm (the contract has no m
 | 8 | Full simulation and GUI | `simulator/simulation.py`, `gui/` |
 | 9 | Testing strategy | `docs/testing-strategy.md`, `tests/` |
 | 10 | Simulator output in the same format, with a row for each stop | `output.csv` (contract format) |
-| 11 | The algorithm on ESP32 | `esp32/` (MicroPython demo in Wokwi, and a WiFi link to a mock board) |
+| 11 | The algorithm on ESP32 | `esp32/` (MicroPython demo in Wokwi, a mock board, and a physical ESP32-C6 over WiFi) |
 | 12 | Summary of the results | `docs/results.md`, `docs/related-work.md`, `docs/comparison-with-paper-4.md`, `docs/comparison-with-paper-2.md`, `docs/benchmark-crites-barto.md` |

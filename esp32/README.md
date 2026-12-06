@@ -53,14 +53,16 @@ This is how it looked when we ran it: the black window at the bottom right is th
 
 ![The algorithm running on ESP32 with MicroPython in the Wokwi simulator](../docs/images/wokwi-esp32-run.png)
 
-## 3. A real ESP32 (when there is a board)
-1. Install MicroPython on the board (https://micropython.org/download/ESP32_GENERIC/), and a tool for copying files, for example Thonny or `mpremote`.
+## 3. A real ESP32
+This is how we ran it on an ESP32-C6-Zero.
+1. Install MicroPython on the board (in Thonny: Tools, Options, Interpreter, "Install or update MicroPython"; pick the variant that matches the chip, for example ESP32-C6), and a tool for copying files, for example Thonny or `mpremote` (`pip install mpremote`, then `mpremote connect COM3 fs cp node.py :node.py`; close Thonny first, it holds the port).
 2. Copy `wifi_config.example.py` to `wifi_config.py` and fill in your WiFi.
 3. Copy to the board: `main.py`, `wifi_config.py`, `node.py`, `server.py`, and from `simulator/`: `allocation.py`, `motion.py`, `route_planner.py`.
-4. Reset the board. It prints its address, for example `192.168.1.50`.
+4. Reset the board. It prints its address, for example `192.168.1.50`. The board only joins **2.4 GHz** networks. With an iPhone hotspot, turn on "Maximize Compatibility" (it moves the hotspot to 2.4 GHz) and keep the hotspot screen open, and connect the PC to the same hotspot. `main.py` resets the radio first, because on the ESP32-C6 the first scan can find nothing.
 5. On the computer (on the same WiFi): `python simulator/simulation.py --esp 192.168.1.50:8266`
 
 ## What was tested and what was not
 - **Runs on MicroPython:** the demo (`wokwi_main.py`) ran on MicroPython version 1.21.0 in the Wokwi simulator and made the same decisions as on the computer (R1 to E2, R2 to E1, R3 to E2).
 - **Tested automatically:** the messages, the server and the client over a real network connection to a mock board on the computer, and that a full simulation gives exactly the same lines as when the algorithm runs on the computer (`tests/test_esp.py`).
-- **Not tested:** a physical board, and the WiFi server (`main.py`, `server.py`) on MicroPython. If something fails there, the first suspects are a missing file, the WiFi settings, or memory.
+- **On a physical board:** an ESP32-C6-Zero with MicroPython v1.29.0, over WiFi (a phone hotspot). The simulation sent all 232 requests of the hour to the board, the answers were identical to the PC run (`Same result as on the PC: True`), and a decision took 70 ms on average (median 45 ms, 95% under 221 ms, longest 403 ms). The board had about 315 KB of free memory after loading the algorithm.
+- **Not tested:** other boards, other networks, and BLE (we used WiFi only). If something fails on your board, the first suspects are a missing file, the WiFi settings (2.4 GHz only), or memory.

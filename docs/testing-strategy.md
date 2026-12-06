@@ -156,7 +156,7 @@ We ran the whole simulation twice: once with the algorithm on the PC, and once w
 - **Boarding time:** the contract example (5.10 and 22.22) matches only when boarding time has no randomness, so the test uses `std = 0`.
 
 ## What has not been tested yet, and known limitations
-- **A physical ESP32:** the algorithm ran on MicroPython version 1.21.0 in the Wokwi simulator and made the same three decisions as on the PC. But the WiFi server (`main.py`, `server.py`) was tested only against a simulated board on the PC, and nothing ran on a physical board.
+- **Only one physical board:** the algorithm and the WiFi server ran on an ESP32-C6-Zero (MicroPython v1.29.0) over a phone hotspot, with output identical to the PC and 70 ms on average per decision. We did not try other boards, other networks, or BLE.
 - **The GUI** was checked with screenshots and not with automated tests.
 - **One traffic pattern,** and one building height. We tried 2, 3 and 4 elevators, and a fast and a slow elevator, but not other building sizes.
 - **The algorithm's estimate** treats a moving elevator as if it started from rest at the last reported floor, and uses the average boarding time and the assumption of 75 kg per passenger. It is an estimate, so the choice is not always the best one.

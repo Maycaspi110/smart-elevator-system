@@ -59,7 +59,7 @@ We could read only one of the five papers listed in the assignment in full (the 
 - The algorithm decides once per request and does not change its mind. A later request can make an earlier decision less good.
 - The estimate treats a moving elevator as if it started from rest at the last reported floor, and uses the average boarding time.
 - Passenger weights are random values we made up (`settings.py`), not measurements.
-- The algorithm ran on MicroPython version 1.21.0 in the Wokwi ESP32 simulator and made the same three decisions as on the PC. The network part (the server that talks to the simulation) was tested only against a simulated board on the PC. We did not run anything on a physical ESP32 board.
+- The algorithm ran on MicroPython version 1.21.0 in the Wokwi ESP32 simulator and made the same three decisions as on the PC. The network part was tested against a simulated board on the PC and then on a physical ESP32-C6-Zero (MicroPython v1.29.0) over WiFi: all 232 requests of the hour were answered by the board with output identical to the PC run, in 70 ms on average per decision.
 
 ## What else could be done
 - Run on a physical ESP32 (the steps are in `esp32/README.md`).
