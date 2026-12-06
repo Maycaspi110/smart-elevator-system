@@ -7,7 +7,7 @@ The publisher's site blocked us (HTTP 403), so we did **not** read the full text
 
 - **The problem:** where an elevator should wait when it is idle ("standby scheduling"), in a smart building.
 - **The method (abstract):** a combined score of expected waiting time and energy use chooses the standby floors, with tunable parameters. It sits on top of an ordinary closest-car dispatcher.
-- **The result (abstract):** more than 24% less average waiting time.
+- **The result (abstract):** more than 24% less average waiting time. In their Figure 9 (seen in a screenshot), increasing the weight of the waiting-time term from 0.2 to 0.8 lowers the average waiting time by 8.6% up to 22.9% compared with no standby strategy, while energy rises by 1.2% up to 26.5%. So their gain in waiting time costs energy.
 - **The setup (from a search snippet, not verified):** a custom Python simulator, with mid-rise and high-rise office buildings.
 - **Not known to us:** the floors, number of elevators, speeds, door times, arrival rates, run length, the exact baseline, and the tables.
 
