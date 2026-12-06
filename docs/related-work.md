@@ -17,14 +17,8 @@ The assignment lists five academic papers. This page says, for each one, what we
 - **"AI and traffic algorithms" in the assignment** asks for software that uses passenger patterns and rush hours. Ours uses the time of day only for parking an idle elevator (lobby in the morning, upstairs in the evening). The allocation itself does not learn from history.
 - **The only numeric comparison we could make** is with Crites & Barto (1998): our method has the lowest total time (system time) in all their three tables and about the same as their best learned controller, but a longer average wait than that controller. See [benchmark-crites-barto.md](benchmark-crites-barto.md).
 
-## Experiment related to paper 2: does parking help?
-Paper 2's abstract reports more than 24% less average waiting time from choosing where idle elevators wait. In our normal one-hour run parking changed the result by less than a second, because the elevators are almost never idle. We therefore lowered the arrival rate and repeated the comparison (10 seeds, example building, parking from `settings.py`). The table and the setup are in [light-load-parking.md](light-load-parking.md). In brief:
-
-- In the busy run parking changes almost nothing (0.1% for the nearest-elevator rule, 1.1% for ours).
-- At a very light load parking cuts the average wait of the **nearest-elevator** baseline by about 27% (16.0 s to 11.6 s) and of **our method** by about 17% (13.3 s to 11.1 s). So a gain of the size reported in paper 2 appears in our simulator too, but only when the building is quiet.
-- Our method gains less from parking because it already accounts for where each elevator is when it chooses.
-- This is not a reproduction of paper 2: we could not read its setup, and our parking policy is simple (only elevator E1 parks).
-- With parking on, our method is still faster than the baseline at every load.
+## Paper 2 in detail
+We chose paper 2 for a closer comparison, since it is the only one of the five whose topic is close to ours and whose abstract reports a number. The summary, how our approach differs, and the comparison are in [comparison-with-paper-2.md](comparison-with-paper-2.md). In brief: with a closest-car dispatcher plus parking (a system of the paper's kind) against our dispatch with the same parking, ours reduces the total time by 25%, 14% and 10% at normal, light and very light load. Parking itself cuts the average wait by about 24% in a quiet building, like the gain in the paper's abstract. This is not a reproduction of the paper, and we could not read its setup.
 
 ## Ideas to improve (not done)
 - Parking for both elevators, and a smarter choice of the waiting floor from the time of day.
