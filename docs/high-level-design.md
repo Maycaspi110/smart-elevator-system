@@ -7,7 +7,7 @@
 | Simulator | Runs the virtual building: advances time, sends each request at its time, moves elevators, operates doors, lets passengers in and out, and records results. |
 | Allocation algorithm | Decides which elevator serves each request, to minimize the average time to the destination, including edge cases. |
 | GUI | Shows what happens in the simulation. |
-| Communication | Connects the simulator on the computer to the ESP32 over WiFi or BLE. |
+| Communication | Connects the simulator on the computer to the ESP32 over WiFi (BLE was not implemented). |
 
 ## Data flow
 ```

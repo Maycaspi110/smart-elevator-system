@@ -86,7 +86,7 @@ In addition, averaged over 4 seeds in the example building, ours versus the base
 That is about 29% faster. Parking an idle elevator made almost no difference (less than a second), and changing the cost formula did not give a convincing improvement. Summary: [docs/results.md](docs/results.md). The experiments and full numbers: [docs/testing-strategy.md](docs/testing-strategy.md) and [docs/experiments.md](docs/experiments.md).
 
 ## The algorithm on ESP32
-The same algorithm runs on an ESP32 with MicroPython (in the free online Wokwi simulator). The console at the bottom right shows the decisions. Details and instructions: [esp32/README.md](esp32/README.md).
+The same algorithm runs on an ESP32 with MicroPython: in the free online Wokwi simulator (the console at the bottom right shows the decisions) and on a physical ESP32-C6-Zero over WiFi. Details and instructions: [esp32/README.md](esp32/README.md).
 
 ![The algorithm running on ESP32 with MicroPython in the Wokwi simulator](docs/images/wokwi-esp32-run.png)
 
@@ -129,6 +129,7 @@ The WiFi link was first tested against a mock board on the computer. We also ran
 | `simulator/compare_seeds.py`, `more_elevators.py`, `tune_cost.py` | Experiments: several seeds, several elevators, cost tuning |
 | `simulator/esp_link.py` | The computer's side of the link to the ESP32 |
 | `simulator/open_gui.py` | Opens the GUI in the browser |
+| `esp32/README.md` | How to run the algorithm on an ESP32: Wokwi, a mock board, a physical board |
 | `esp32/` | What runs on the ESP32 (server, brain, demo) and instructions |
 | `gui/` | The 3D display (`index.html`, data, the three.js library) |
 | `tests/` | 107 automated tests |

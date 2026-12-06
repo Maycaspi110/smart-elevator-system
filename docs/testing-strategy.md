@@ -146,7 +146,7 @@ We ran four rules with 2, 3 and 4 identical elevators (`python simulator/more_el
 **Result:** more elevators speed everyone up, but our method remains the best, with a similar gap (16% to 24%). So the number of elevators in the example (2) does not affect the conclusion.
 
 ### 10. Does the ESP32 give the same answers as the PC?
-We ran the whole simulation twice: once with the algorithm on the PC, and once with it queried over a real network connection to a simulated board (the same server code that runs on the board). The output rows are **identical**: 232 requests answered, the same result. This is also an automated test (`test_esp.py`).
+We ran the whole simulation twice: once with the algorithm on the PC, and once with it queried over a real network connection to a simulated board (the same server code that runs on the board). The output rows are **identical**: 232 requests answered, the same result. This is also an automated test (`test_esp.py`). Later we repeated the run against a physical ESP32-C6-Zero over WiFi: the same 232 requests, the same output, 70 ms per decision on average (see `esp32/README.md`).
 
 ### Problems the tests exposed
 - **A passenger "disappeared" from the algorithm's memory.** While a passenger boards the elevator, they are neither in the waiting list nor in the on-board list, so the elevator briefly reported an empty queue and the algorithm forgot them. We found this because the run on the ESP32 (which skips repeated reports) did not match the run on the PC, and the ESP32 was the one that was right. **Fix:** the report now also includes someone who is boarding, and the person count.

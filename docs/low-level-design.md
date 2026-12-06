@@ -136,6 +136,7 @@ Additional functions: `parking_floor`, `period_at`, `save_gui_data` (writes `gui
 - `baselines.py`: `RoundRobin`, `LeastLoaded` and `RandomChoice`, with the same `update_state` and `allocate` (PC only, not for the ESP32).
 - `experiments.py`: runs all the rules on three building setups and writes `docs/experiments.md`.
 - `benchmark_crites.py`: rebuilds the setup of Crites & Barto (1998), runs our rules on it and writes `docs/benchmark-crites-barto.md`.
+- `light_load_parking.py`: parking of idle elevators at light load, writes `docs/light-load-parking.md`.
 - `more_elevators.py`: tests 2, 3 and 4 elevators. `tune_cost.py`: an experiment tuning the cost formula. `compare_seeds.py`: several seeds, with and without parking.
 
 ## metrics.py
@@ -153,4 +154,4 @@ A static page, with no server. It reads `gui/data.js` (the config, the `output.c
 See `esp32/README.md`. `Node.handle(message) -> dict` is the brain (config, request, error). `serve(handler, host, port)` is a TCP server with one JSON line per message (the same code runs on the board and on the PC). `RemoteAllocator(config, host, port)` is the PC side: it has `update_state` and `allocate` like the local algorithms, so `Simulation` uses it with no change. It remembers a report that changed (floor, queue, passenger count or weight) and sends it with the next request. `close()` closes the connection, and `requests_sent` counts how many requests were sent.
 
 ## What has not been done yet
-Running on physical hardware.
+BLE (only WiFi was implemented), other boards and other networks. The WiFi link was tested on a physical ESP32-C6-Zero.

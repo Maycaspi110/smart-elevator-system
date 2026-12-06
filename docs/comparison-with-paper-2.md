@@ -24,7 +24,7 @@ We went a different way because the assignment asks us to design the **allocatio
 ## The comparison we ran
 We cannot reproduce their setup, so we compared the two kinds of system **in our own simulator** (`python simulator/light_load_parking.py`, 10 seeds, the example building, times in seconds):
 
-- **A system of the paper's kind:** the closest-car dispatcher, with both elevators parked by time of day when idle.
+- **A system of the paper's kind (only roughly):** the closest-car dispatcher, with both elevators parked by time of day when idle.
 - **Our system:** lowest-added-time dispatch, with the same parking.
 
 | Load (arrivals per minute in the three periods) | Closest car + parking | Ours + parking | Ours is faster by |
@@ -43,7 +43,7 @@ These are average total times (wait plus ride). Our method is faster at every lo
 | light | 24% less | 21% less |
 | very light | 29% less | 24% less |
 
-So a gain of about 24%, like the one in the abstract, appears in our simulator too, in a quiet building. Our method gains somewhat less from parking because it already takes the position of every elevator into account when it chooses.
+So a gain of about 24%, of the same order as the one in the abstract appears in our simulator too, in a quiet building, but with a different baseline, traffic and policy, so it is not a replication. Our method gains somewhat less from parking because it already takes the position of every elevator into account when it chooses.
 
 ## Limits of this comparison
 - It is **not** a reproduction of the paper. We do not know their baseline, their traffic or their numbers. We only ask the same question in our simulator.
