@@ -35,4 +35,16 @@ def connect_wifi():
 
 ip = connect_wifi()
 print("ESP32 ready. Tell the simulator: --esp %s:8266" % ip)
-serve(Node().handle, port=8266)
+node = Node()
+
+
+def handler(message):
+    reply = node.handle(message)
+    if reply.get("type") == "response":    # visible on the USB console (Thonny)
+        req = message["request"]
+        print("request", req["request_id"], "floor", req["src"], "->", req["dst"],
+              "= elevator", reply["elevator_id"])
+    return reply
+
+
+serve(handler, port=8266)

@@ -90,6 +90,8 @@ The same algorithm runs on an ESP32 with MicroPython (in the free online Wokwi s
 
 ![The algorithm running on ESP32 with MicroPython in the Wokwi simulator](docs/images/wokwi-esp32-run.png)
 
+![Full simulation against the physical ESP32-C6: 232 requests answered, same result as on the PC](docs/images/esp32-real-board-run.png)
+
 The WiFi link was first tested against a mock board on the computer. We also ran it on a **physical board**: an ESP32-C6-Zero with MicroPython v1.29.0, connected over WiFi (a phone hotspot at 2.4 GHz) to the simulation on a PC. All 232 requests of the hour were answered by the board, and the output was identical to the run on the PC. Each decision took 70 ms on average (median 45 ms, 95% under 221 ms, longest 403 ms), including the WiFi round trip.
 
 ## Project structure

@@ -61,6 +61,13 @@ This is how we ran it on an ESP32-C6-Zero.
 4. Reset the board. It prints its address, for example `192.168.1.50`. The board only joins **2.4 GHz** networks. With an iPhone hotspot, turn on "Maximize Compatibility" (it moves the hotspot to 2.4 GHz) and keep the hotspot screen open, and connect the PC to the same hotspot. `main.py` resets the radio first, because on the ESP32-C6 the first scan can find nothing.
 5. On the computer (on the same WiFi): `python simulator/simulation.py --esp 192.168.1.50:8266`
 
+### Watching the board work
+The board has no screen. Its console is the USB cable. To see it: connect the PC and the board to the same WiFi, open Thonny (interpreter MicroPython ESP32), open `main.py` from the board in the Files pane, and press the green Run button. The Shell prints `ESP32 ready. Tell the simulator: --esp <address>:8266`, and then one line for every decision while the simulation runs from a terminal, for example `request R7 floor 0 -> 12 = elevator E2`.
+
+This is the terminal of the PC after the run on the physical board (ESP32-C6-Zero):
+
+![Simulation run against the physical ESP32](../docs/images/esp32-real-board-run.png)
+
 ## What was tested and what was not
 - **Runs on MicroPython:** the demo (`wokwi_main.py`) ran on MicroPython version 1.21.0 in the Wokwi simulator and made the same decisions as on the computer (R1 to E2, R2 to E1, R3 to E2).
 - **Tested automatically:** the messages, the server and the client over a real network connection to a mock board on the computer, and that a full simulation gives exactly the same lines as when the algorithm runs on the computer (`tests/test_esp.py`).
