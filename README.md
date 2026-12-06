@@ -109,9 +109,7 @@ The WiFi link was first tested against a mock board on the computer. We also ran
 | `docs/results.md` | Summary of the results |
 | `docs/benchmark-crites-barto.md` | Comparison with the published results of Crites & Barto (1998), on a rebuilt version of their setup |
 | `docs/comparison-with-paper-4.md` | The closest paper (deep reinforcement learning against Nearest, Round Robin, Idle-Wait): how it differs from our method, and how we do against the same rules |
-| `docs/comparison-with-paper-2.md` | Summary of one of the assignment's papers, how our approach differs, and a comparison |
 | `docs/related-work.md` | The papers listed in the assignment: what we could verify and how they relate to our method |
-| `docs/light-load-parking.md` | Does parking an idle elevator help when the building is quiet (related to one of those papers) |
 | `docs/experiments.md` | Our method versus four other rules, in three buildings (generated automatically) |
 | `config/example.config.json` | Example building and elevators (per the contract) |
 | `simulator/generator.py` | Creates `requests.csv` |
@@ -124,7 +122,6 @@ The WiFi link was first tested against a mock board on the computer. We also ran
 | `simulator/simulation.py` | Runs the clock, sends requests, writes `output.csv` and `gui/data.js` |
 | `simulator/metrics.py` | Computes metrics from `output.csv` only |
 | `simulator/benchmark_crites.py` | Rebuilds the Crites & Barto setup and compares our rules with their published tables |
-| `simulator/light_load_parking.py` | Parking of idle elevators under light load, writes `docs/light-load-parking.md` |
 | `simulator/experiments.py` | Compares all the rules in three buildings and writes `docs/experiments.md` |
 | `simulator/compare_seeds.py`, `more_elevators.py`, `tune_cost.py` | Experiments: several seeds, several elevators, cost tuning |
 | `simulator/esp_link.py` | The computer's side of the link to the ESP32 |
@@ -188,4 +185,4 @@ Parking is behavior of the elevator, not of the algorithm (the contract has no m
 | 9 | Testing strategy | `docs/testing-strategy.md`, `tests/` |
 | 10 | Simulator output in the same format, with a row for each stop | `output.csv` (contract format) |
 | 11 | The algorithm on ESP32 | `esp32/` (MicroPython demo in Wokwi, a mock board, and a physical ESP32-C6 over WiFi) |
-| 12 | Summary of the results | `docs/results.md`, `docs/related-work.md`, `docs/comparison-with-paper-4.md`, `docs/comparison-with-paper-2.md`, `docs/benchmark-crites-barto.md` |
+| 12 | Summary of the results | `docs/results.md`, `docs/related-work.md`, `docs/comparison-with-paper-4.md`, `docs/benchmark-crites-barto.md` |
