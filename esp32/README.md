@@ -64,7 +64,11 @@ This is how we ran it on an ESP32-C6-Zero.
 ### Watching the board work
 The board has no screen. Its console is the USB cable. To see it: connect the PC and the board to the same WiFi, open Thonny (interpreter MicroPython ESP32), open `main.py` from the board in the Files pane, and press the green Run button. The Shell prints `ESP32 ready. Tell the simulator: --esp <address>:8266`, and then one line for every decision while the simulation runs from a terminal, for example `request R7 floor 0 -> 12 = elevator E2`.
 
-This is the terminal of the PC after the run on the physical board (ESP32-C6-Zero):
+This is the console of the board in Thonny during the run (ESP32-C6-Zero). Every line is one decision made by the board, for example request R0002 from floor 0 to floor 16 goes to elevator E2, the fast one that skips floors:
+
+![Console of the physical ESP32 in Thonny: one line per decision](../docs/images/esp32-board-console.png)
+
+And this is the terminal of the PC after the run:
 
 ![Simulation run against the physical ESP32](../docs/images/esp32-real-board-run.png)
 
