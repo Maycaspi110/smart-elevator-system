@@ -86,15 +86,11 @@ In addition, averaged over 4 seeds in the example building, ours versus the base
 That is about 29% faster. Parking an idle elevator made almost no difference (less than a second), and changing the cost formula did not give a convincing improvement. Summary: [docs/results.md](docs/results.md). The experiments and full numbers: [docs/testing-strategy.md](docs/testing-strategy.md) and [docs/experiments.md](docs/experiments.md).
 
 ## The algorithm on ESP32
-The same algorithm runs on an ESP32 with MicroPython: in the free online Wokwi simulator (the console at the bottom right shows the decisions) and on a physical ESP32-C6-Zero over WiFi. Details and instructions: [esp32/README.md](esp32/README.md).
-
-![The algorithm running on ESP32 with MicroPython in the Wokwi simulator](docs/images/wokwi-esp32-run.png)
+The same algorithm runs on an ESP32 with MicroPython: in the free online Wokwi simulator and on a **physical ESP32-C6-Zero** over WiFi (a phone hotspot at 2.4 GHz). The board answered all 232 requests of the hour, and the output was identical to the run on the PC. Each decision took 70 ms on average (median 45 ms, longest 403 ms), including the WiFi round trip.
 
 ![Full simulation against the physical ESP32-C6: 232 requests answered, same result as on the PC](docs/images/esp32-real-board-run.png)
 
-![The board's own console in Thonny: one line per decision](docs/images/esp32-board-console.png)
-
-The WiFi link was first tested against a mock board on the computer. We also ran it on a **physical board**: an ESP32-C6-Zero with MicroPython v1.29.0, connected over WiFi (a phone hotspot at 2.4 GHz) to the simulation on a PC. All 232 requests of the hour were answered by the board, and the output was identical to the run on the PC. Each decision took 70 ms on average (median 45 ms, 95% under 221 ms, longest 403 ms), including the WiFi round trip.
+More screenshots (Wokwi, the board's own console), the steps to run it and what was not tested: [esp32/README.md](esp32/README.md).
 
 ## Project structure
 
