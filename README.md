@@ -119,6 +119,7 @@ More screenshots (Wokwi, the board's own console), the steps to run it and what 
 | `simulator/metrics.py` | Computes metrics from `output.csv` only |
 | `simulator/benchmark_crites.py` | Rebuilds the Crites & Barto setup and compares our rules with their published tables |
 | `simulator/experiments.py` | Compares all the rules in three buildings and writes `docs/experiments.md` |
+| `simulator/shabbat_baseline.py` | Extra: a Shabbat elevator (stops at every floor, ignores calls) as a worst-case baseline. Any rule slower than it is rejected automatically |
 | `simulator/compare_seeds.py`, `more_elevators.py`, `tune_cost.py` | Experiments: several seeds, several elevators, cost tuning |
 | `simulator/esp_link.py` | The computer's side of the link to the ESP32 |
 | `simulator/open_gui.py` | Opens the GUI in the browser |
@@ -139,6 +140,7 @@ python simulator/compare_seeds.py   # several seeds, parking on and off (about t
 python simulator/experiments.py     # all the rules, three buildings (about a quarter of an hour)
 python esp32/server.py              # mock ESP32 (in another window)...
 python simulator/simulation.py --esp 127.0.0.1:8266   # ...and the simulation queries it
+python -m simulator.shabbat_baseline   # extra: checks every rule against the Shabbat elevator (PASS / REJECTED)
 python -m unittest discover tests   # the tests
 ```
 
